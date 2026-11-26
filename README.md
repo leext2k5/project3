@@ -2,7 +2,7 @@
 
 Đề tài: **Nghiên cứu và phát triển hệ thống Web Application Firewall (WAF) tích hợp AI hỗ trợ phân tích và phát hiện tấn công ứng dụng web.**
 
-Hệ thống dùng **Nginx + ModSecurity v3 + OWASP Core Rule Set (CRS)** làm reverse proxy bảo vệ một website Flask thử nghiệm, ghi log cảnh báo dạng JSON để làm đầu vào cho module AI phân tích (giai đoạn sau).
+Hệ thống dùng **Nginx + ModSecurity v3 + OWASP Core Rule Set (CRS)** làm reverse proxy bảo vệ một website Flask thử nghiệm. Thành phần **analyzer** đọc log cảnh báo JSON của WAF, che dữ liệu nhạy cảm, gộp nhóm, lưu vào SQLite và cung cấp API + dashboard cho người quản trị; đây cũng là đầu vào cho module AI phân tích (Giai đoạn 3).
 
 > ⚠️ **Cảnh báo:** website Flask trong `web/` **cố ý chứa lỗ hổng** (SQL Injection, Reflected XSS) để minh họa khả năng phát hiện/chặn của WAF. Chỉ chạy trong môi trường lab cục bộ. Không triển khai ra Internet.
 
@@ -10,8 +10,8 @@ Hệ thống dùng **Nginx + ModSecurity v3 + OWASP Core Rule Set (CRS)** làm r
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | WAF cơ bản: ModSecurity + CRS + Flask, ghi log, kiểm thử phát hiện/chặn và false positive | Đang thực hiện |
-| 2 | Quản lý cảnh báo: thu thập và chuẩn hóa log, FastAPI + SQLite, dashboard | Chưa bắt đầu |
+| 1 | WAF cơ bản: ModSecurity + CRS + Flask, ghi log, kiểm thử phát hiện/chặn và false positive | Hoàn thành: chặn cả 4 loại tấn công ở PL1 (9/10 mẫu, xem `evidence/replay_attack_pl1_2026-11-26.txt`) |
+| 2 | Quản lý cảnh báo: thu thập và chuẩn hóa log, che dữ liệu nhạy cảm, gộp nhóm, FastAPI + SQLite, dashboard, bộ request có nhãn | Đang thực hiện |
 | 3 | Tích hợp AI: phân loại, giải thích, đánh giá false positive, đề xuất xử lý | Chưa bắt đầu |
 | 4 | Đánh giá (Precision/Recall/F1) và hoàn thiện | Chưa bắt đầu |
 
@@ -20,14 +20,19 @@ Hệ thống dùng **Nginx + ModSecurity v3 + OWASP Core Rule Set (CRS)** làm r
 ```
 Client ──► 127.0.0.1:8080 ──► [waf]  Nginx 1.30 + ModSecurity v3.0.17 + OWASP CRS 4.30.0
                                  │    (mạng frontend + backend)
-                                 ▼
-                              [web]  Flask + Gunicorn :5000
-                                      (chỉ mạng backend, internal: true — không truy cập trực tiếp được)
+                                 ├──────────► [web]  Flask + Gunicorn :5000
+                                 │                    (chỉ mạng backend, internal: true — không truy cập trực tiếp được)
+                                 ▼ ghi
+                       logs/waf/modsec_audit.json
+                                 │ đọc (chỉ đọc)
+Quản trị ──► 127.0.0.1:8000 ──► [analyzer]  collector + SQLite + FastAPI + dashboard
+                                              (chỉ mạng mgmt, không thấy waf và web)
 ```
 
-- Chỉ cổng WAF được công bố, và chỉ trên `127.0.0.1`.
+- Chỉ cổng WAF và dashboard được công bố, và chỉ trên `127.0.0.1`.
 - Container `web` không công bố cổng và nằm trong mạng `internal`, nên không thể đi vòng qua WAF.
 - CRS dùng cơ chế **anomaly scoring**: mỗi luật khớp cộng điểm, tổng điểm ≥ ngưỡng (mặc định 5) thì chặn khi ở chế độ `On`.
+- Analyzer chỉ đọc tệp log, không nằm trên đường đi của request: analyzer lỗi thì WAF vẫn bảo vệ website bình thường.
 
 ## Yêu cầu
 
@@ -40,10 +45,11 @@ Client ──► 127.0.0.1:8080 ──► [waf]  Nginx 1.30 + ModSecurity v3.0.1
 git clone https://github.com/leext2k5/project3.git
 cd project3
 docker compose up -d --build
-docker compose ps          # cả hai container phải ở trạng thái healthy
+docker compose ps          # cả ba container phải ở trạng thái healthy
 ```
 
-Mở http://localhost:8080 (dùng `localhost`; truy cập bằng `127.0.0.1` sẽ kích hoạt luật CRS 920350 "Host header là địa chỉ IP").
+- Website (qua WAF): http://localhost:8080 (dùng `localhost`; truy cập bằng `127.0.0.1` sẽ kích hoạt luật CRS 920350 "Host header là địa chỉ IP").
+- Dashboard quản lý cảnh báo: http://localhost:8000 — tài liệu API: http://localhost:8000/docs
 
 ## Cấu hình (`.env`)
 
@@ -55,6 +61,7 @@ Mở http://localhost:8080 (dùng `localhost`; truy cập bằng `127.0.0.1` s�
 | `ANOMALY_INBOUND` | `5` | Ngưỡng điểm chặn request |
 | `ANOMALY_OUTBOUND` | `4` | Ngưỡng điểm chặn response |
 | `WAF_PORT` | `8080` | Cổng WAF trên máy host |
+| `ANALYZER_PORT` | `8000` | Cổng dashboard trên máy host |
 
 Đổi chế độ nhanh:
 
@@ -71,7 +78,8 @@ Mở http://localhost:8080 (dùng `localhost`; truy cập bằng `127.0.0.1` s�
 
 | Nguồn | Vị trí | Nội dung |
 |---|---|---|
-| Audit log ModSecurity | `logs/waf/modsec_audit.json` | Request có luật khớp: luật, dữ liệu khớp, điểm, chặn hay không (JSON, mỗi dòng một transaction) |
+| Audit log ModSecurity | `logs/waf/modsec_audit.json` | Request có luật khớp: header, body (part C), luật, dữ liệu khớp, điểm, chặn hay không (JSON, mỗi dòng một transaction). Chứa giá trị gốc kể cả mật khẩu: không chia sẻ tệp này |
+| CSDL analyzer | `data/analyzer/analyzer.db` | Sự kiện, luật khớp, nhóm cảnh báo, kết quả AI (SQLite, đã che dữ liệu nhạy cảm; xóa đi thì analyzer nạp lại từ audit log) |
 | Access log Nginx | `logs/waf/access.log` | Mọi request đi qua WAF và mã trạng thái |
 | Error log Nginx | `logs/waf/error.log` | Thông báo chặn của ModSecurity |
 | Log Flask | `docker compose logs -f web` | Request đã tới được ứng dụng |
@@ -103,6 +111,41 @@ python3 scripts/verify_blocking.py --since 30m --markdown  # in bảng Markdown 
 
 Request bị chặn phải vắng mặt trong log Flask. Request không bị chặn phải có mặt, đây là nhóm đối chứng để chắc phép đối chiếu tìm đúng chỗ.
 
+## Analyzer và dashboard (Giai đoạn 2)
+
+Container `analyzer` theo dõi `logs/waf/modsec_audit.json` (mỗi giây) và với mỗi dòng mới:
+
+1. **chuẩn hóa** bằng `normalize()` của `scripts/parse_audit.py`;
+2. **che dữ liệu nhạy cảm**: giá trị của tham số mật khẩu/token trong query, body form/JSON/multipart, cookie, `Authorization`, dữ liệu khớp của luật → `[REDACTED:độ dài]`;
+3. **lưu** vào SQLite, khóa chính là `unique_id` của ModSecurity nên đọc lại không ghi trùng (chịu được khởi động lại và `clear-logs`);
+4. **gộp nhóm**: cùng IP + endpoint + bộ luật, cách nhau ≤ 10 phút → một nhóm. Người quản trị đánh dấu nhóm là *Xác nhận tấn công*, *Báo nhầm* hoặc *Bỏ qua*.
+
+| Trang | Nội dung |
+|---|---|
+| `/` | Số liệu tổng quan, biểu đồ theo thời gian, theo loại tấn công, top luật/IP/endpoint |
+| `/groups`, `/groups/{id}` | Nhóm cảnh báo có bộ lọc; chi tiết nhóm, nút đánh dấu, khung kết quả AI (Giai đoạn 3) |
+| `/events`, `/events/{id}` | Từng request: URI, header, body (đã che), luật khớp |
+| `/docs` | Tài liệu API (`/api/stats`, `/api/groups`, `/api/events`, `POST /api/groups/{id}/status`…) |
+
+Dashboard hiển thị dữ liệu do kẻ tấn công gửi, nên: escape mọi giá trị (Jinja2 autoescape), CSP không cho script inline, từ chối POST khác nguồn (CSRF), chỉ nhận Host `localhost`/`127.0.0.1` (DNS rebinding).
+
+```bash
+docker compose logs -f analyzer                                          # log của collector
+docker compose exec analyzer python -m unittest discover -s tests -t .   # 43 kiểm thử
+sqlite3 data/analyzer/analyzer.db "select status, count(*) from alert_groups group by status"
+```
+
+## Bộ request có nhãn
+
+`datasets/labeled_v1.jsonl`: 44 request hợp lệ, trong đó 21 request dễ bị báo nhầm. Phần tấn công do người làm đề tài bổ sung; định dạng xem `datasets/README.md`.
+
+```bash
+python3 scripts/replay_dataset.py                                   # gửi qua WAF, in Precision/Recall/F1
+python3 scripts/replay_dataset.py --out evidence/replay_pl1.jsonl   # lưu kết quả từng mẫu
+```
+
+Chạy với `DETECTION_PARANOIA=2` thì một lần chạy cho kết quả của cả PL1 và PL2.
+
 ## Website thử nghiệm
 
 | Chức năng | Đường dẫn | Mục đích kiểm thử |
@@ -125,16 +168,23 @@ Sau khi sửa luật: `docker compose restart waf`.
 ## Cấu trúc thư mục
 
 ```
-├── docker-compose.yml        # 2 container (waf, web) và 2 mạng (frontend, backend)
+├── docker-compose.yml        # 3 container (waf, web, analyzer) và 3 mạng (frontend, backend, mgmt)
 ├── .env / .env.example       # cấu hình WAF
 ├── web/                      # website Flask thử nghiệm
 ├── waf/rules/                # luật ModSecurity tùy chỉnh
+├── analyzer/                 # Giai đoạn 2
+│   ├── app/                  # config, db, redact, collector, queries, main (FastAPI), templates/, static/
+│   ├── tests/                # kiểm thử tự động
+│   └── Dockerfile            # build context là thư mục gốc (xem .dockerignore)
+├── datasets/                 # bộ request có nhãn
 ├── scripts/
-│   ├── parse_audit.py        # phân tích audit log
+│   ├── parse_audit.py        # phân tích audit log (analyzer dùng lại normalize())
 │   ├── benign_check.py       # kiểm tra false positive
 │   ├── verify_blocking.py    # đối chiếu log WAF với log Flask
+│   ├── replay_dataset.py     # phát lại bộ request có nhãn, tính Precision/Recall/F1
 │   └── waf-mode.sh           # đổi chế độ WAF
 ├── logs/waf/                 # log do WAF ghi ra (không đưa lên git)
+├── data/analyzer/            # CSDL SQLite của analyzer (không đưa lên git)
 └── evidence/                 # bản sao log và kết quả kiểm thử làm minh chứng
 ```
 

@@ -1,0 +1,6 @@
+# Chỉ image analyzer dùng thư mục gốc làm build context (image web dùng web/.dockerignore).
+# Loại hết, chỉ giữ những gì Dockerfile của analyzer cần: không đưa log, báo cáo, .env vào image.
+*
+!analyzer/
+!scripts/parse_audit.py
+**/__pycache__

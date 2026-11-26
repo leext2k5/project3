@@ -1,10 +1,17 @@
 # Giai đoạn 1 — WAF cơ bản: Nginx + ModSecurity v3 + OWASP CRS làm reverse proxy cho Flask
+# Giai đoạn 2 — Analyzer: đọc audit log, lưu SQLite, API + dashboard cho người quản trị
 #
 #   Client ──► 127.0.0.1:8080 ──► [waf] Nginx + ModSecurity + CRS ──► [web] Flask :5000
-#                                    (mạng frontend + backend)          (chỉ mạng backend)
+#                                    │ (mạng frontend + backend)          (chỉ mạng backend)
+#                                    ▼ ghi
+#                              logs/waf/modsec_audit.json
+#                                    │ đọc (:ro)
+#   Quản trị ──► 127.0.0.1:8000 ──► [analyzer] collector + SQLite + FastAPI + dashboard
+#                                    (chỉ mạng mgmt, không thấy waf và web)
 #
 # Chỉ cổng của WAF được công bố ra host. Container web nằm trong mạng "backend"
 # với internal: true nên không thể truy cập trực tiếp từ host (không bỏ qua được WAF).
+# Analyzer chỉ đọc tệp log, không nằm trên đường đi của request: analyzer lỗi thì WAF vẫn bảo vệ bình thường.
 
 name: ai-waf-lab
 
@@ -51,7 +58,9 @@ services:
       MODSEC_AUDIT_ENGINE: RelevantOnly
       MODSEC_AUDIT_LOG_FORMAT: JSON
       MODSEC_AUDIT_LOG_TYPE: Serial
-      MODSEC_AUDIT_LOG_PARTS: ABIJDEFHZ
+      # C = body của request. ModSecurity v3 chỉ ghi body khi có C (part I của v2 không có tác dụng);
+      # body có thể chứa mật khẩu -> analyzer che trước khi lưu vào CSDL (Giai đoạn 2)
+      MODSEC_AUDIT_LOG_PARTS: ABCIJDEFHZ
       MODSEC_AUDIT_LOG: /var/log/waf/modsec_audit.json
       ACCESSLOG: /var/log/waf/access.log
       ERRORLOG: /var/log/waf/error.log
@@ -69,9 +78,39 @@ services:
       retries: 5
     restart: unless-stopped
 
+  analyzer:
+    build:
+      context: .                      # cần scripts/parse_audit.py (xem .dockerignore ở thư mục gốc)
+      dockerfile: analyzer/Dockerfile
+    image: ai-waf-lab/analyzer:phase2
+    container_name: waf-lab-analyzer
+    ports:
+      - "127.0.0.1:${ANALYZER_PORT:-8000}:8000"   # dashboard chỉ mở trên localhost
+    networks:
+      - mgmt
+    environment:
+      ANALYZER_LOG_PATH: /logs/modsec_audit.json
+      ANALYZER_DB_PATH: /data/analyzer.db
+      ANALYZER_GROUP_GAP_MINUTES: "10"
+      ANALYZER_DISPLAY_UTC_OFFSET: "7"
+    volumes:
+      - ./logs/waf:/logs:ro           # chỉ đọc: analyzer không sửa được log của WAF
+      - ./data/analyzer:/data         # CSDL SQLite
+    # Dữ liệu hiển thị đến từ kẻ tấn công -> giảm thiệt hại nếu analyzer bị khai thác
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
 networks:
   frontend:
     name: waf-lab-frontend
   backend:
     name: waf-lab-backend
     internal: true          # không có route ra ngoài, không thể publish port
+  mgmt:
+    name: waf-lab-mgmt      # tách khỏi backend; Giai đoạn 3 analyzer cần ra Internet để gọi API của AI

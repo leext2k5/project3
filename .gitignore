@@ -2,6 +2,9 @@
 logs/waf/*
 !logs/waf/.gitkeep
 
+# CSDL của analyzer (Giai đoạn 2), tạo lại được từ audit log
+data/
+
 # Báo cáo đề tài (không đưa lên git) và tàn dư npm
 report/
 node_modules/

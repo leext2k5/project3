@@ -62,6 +62,8 @@ CATEGORY_NAMES = {
 
 TOTAL_SCORE_RE = re.compile(r"Total Score:\s*(\d+)")
 PL_TAG_RE = re.compile(r"paranoia-level/(\d)")
+# details.match: "Matched "Operator `Rx' ... against variable `ARGS:q' (Value: `...' )"
+VARIABLE_RE = re.compile(r"against variable `([^']*)'")
 
 
 def parse_timestamp(raw: str) -> str:
@@ -110,6 +112,7 @@ def normalize(record: dict) -> dict:
         tags = d.get("tags", []) or []
         pl = next((int(x.group(1)) for x in map(PL_TAG_RE.search, tags) if x), None)
         sev = str(d.get("severity", ""))
+        var = VARIABLE_RE.search(d.get("match", "") or "")
         rules.append({
             "id": rid,
             "msg": m.get("message", ""),
@@ -117,6 +120,7 @@ def normalize(record: dict) -> dict:
             "score": SEVERITY_SCORE.get(sev, 0),
             "paranoia_level": pl,
             "category": categorize(tags),
+            "variable": var.group(1) if var else "",
             "data": d.get("data", ""),
             "tags": [t for t in tags if t not in ("modsecurity", "OWASP_CRS")],
         })
@@ -142,6 +146,8 @@ def normalize(record: dict) -> dict:
         "engine": engine,
         "blocked": bool(tx.get("is_interrupted")) or status == 403,
         "anomaly_score": anomaly_score,
+        # Điểm do ModSecurity ghi ở 949110 (theo blocking PL); None nếu không đạt ngưỡng
+        "waf_total_score": total_score,
         "categories": sorted({r["category"] for r in rules if r["category"]}),
         "rules": rules,
     }

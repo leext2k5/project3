@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Tổng quan · AI-WAF Analyzer{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Tổng quan</h1>
+  <div class="segmented">
+    {% for k, label in RANGE_LABELS.items() %}
+      <a href="?range={{ k }}" class="{{ 'active' if k == range_key }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<section class="cards">
+  <div class="card"><div class="num">{{ stats.events }}</div><div class="lbl">Sự kiện WAF ghi nhận</div></div>
+  <div class="card"><div class="num">{{ stats.alerts }}</div><div class="lbl">Có luật khớp (cảnh báo)</div></div>
+  <div class="card danger"><div class="num">{{ stats.blocked }}</div><div class="lbl">Bị chặn</div></div>
+  <a class="card warn" href="/groups?status=new"><div class="num">{{ stats.groups_by_status.new }}</div><div class="lbl">Nhóm mới cần xử lý</div></a>
+  <a class="card" href="/groups?status=false_positive"><div class="num">{{ stats.groups_by_status.false_positive }}</div><div class="lbl">Nhóm đánh dấu báo nhầm</div></a>
+</section>
+
+<section class="panel">
+  <h2>Cảnh báo theo {{ 'giờ' if timeline.unit == 'hour' else 'ngày' }}</h2>
+  {% set pts = timeline.points %}
+  {% if timeline.max %}
+    {% set w = 10 %}
+    <svg class="timeline" viewBox="0 0 {{ pts | length * w }} 100" preserveAspectRatio="none" role="img"
+         aria-label="Biểu đồ số cảnh báo theo thời gian">
+      {% for p in pts %}
+        {% set h = 92 * p.alerts / timeline.max %}
+        {% set hb = 92 * p.blocked / timeline.max %}
+        <g><title>{{ p.label }}: {{ p.alerts }} cảnh báo, {{ p.blocked }} bị chặn</title>
+          <rect class="bar-alert" x="{{ loop.index0 * w + 1 }}" y="{{ 100 - h }}" width="{{ w - 2 }}" height="{{ h }}"></rect>
+          <rect class="bar-blocked" x="{{ loop.index0 * w + 1 }}" y="{{ 100 - hb }}" width="{{ w - 2 }}" height="{{ hb }}"></rect>
+        </g>
+      {% endfor %}
+    </svg>
+    <div class="axis"><span>{{ pts[0].label }}</span><span>{{ pts[(pts | length) // 2].label }}</span><span>{{ pts[-1].label }}</span></div>
+    <div class="legend"><span class="sw sw-alert"></span>Cảnh báo <span class="sw sw-blocked"></span>Bị chặn · cao nhất {{ timeline.max }}/{{ 'giờ' if timeline.unit == 'hour' else 'ngày' }}</div>
+  {% else %}
+    <p class="muted">Không có cảnh báo trong khoảng thời gian này.</p>
+  {% endif %}
+</section>
+
+<div class="grid2">
+  <section class="panel">
+    <h2>Theo loại tấn công</h2>
+    {% set cmax = stats.by_category[0][1] if stats.by_category else 0 %}
+    <table class="compact">
+      {% for c, n in stats.by_category %}
+        <tr><td><a href="/groups?category={{ c | urlencode }}">{{ c }}</a></td><td class="bar-cell">{{ m.hbar(n, cmax) }}</td><td class="num-cell">{{ n }}</td></tr>
+      {% else %}<tr><td class="muted">Chưa có dữ liệu</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section class="panel">
+    <h2>Luật bị kích hoạt nhiều nhất</h2>
+    <table class="compact">
+      {% for r in stats.top_rules %}
+        <tr><td><a class="rule" href="/groups?rule={{ r.rule_id }}">{{ r.rule_id }}</a></td><td>{{ r.msg | truncate_mid(60) }}</td><td class="num-cell">{{ r.n }}</td></tr>
+      {% else %}<tr><td class="muted">Chưa có dữ liệu</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section class="panel">
+    <h2>IP nguồn</h2>
+    <table class="compact">
+      <tr><th>IP</th><th class="num-cell">Cảnh báo</th><th class="num-cell">Bị chặn</th></tr>
+      {% for r in stats.top_ips %}
+        <tr><td><a href="/groups?ip={{ r.client_ip | urlencode }}">{{ r.client_ip }}</a></td><td class="num-cell">{{ r.n }}</td><td class="num-cell">{{ r.blocked }}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+  <section class="panel">
+    <h2>Endpoint bị nhắm tới</h2>
+    <table class="compact">
+      <tr><th>Endpoint</th><th class="num-cell">Cảnh báo</th><th class="num-cell">Bị chặn</th></tr>
+      {% for r in stats.top_paths %}
+        <tr><td><a href="/groups?path={{ r.path | urlencode }}"><code>{{ r.path | truncate_mid(50) }}</code></a></td><td class="num-cell">{{ r.n }}</td><td class="num-cell">{{ r.blocked }}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Nhóm cảnh báo gần đây <a class="more" href="/groups">xem tất cả →</a></h2>
+  {{ m.groups_table(recent) }}
+</section>
+{% endblock %}

@@ -1,0 +1,56 @@
+Phát lại 44 mẫu từ labeled_v1.jsonl tới http://localhost:8080
+  [qua ] B001 benign 200  PL1=0   PL2=0   -  · Trang chủ
+  [qua ] B002 benign 200  PL1=0   PL2=0   -  · Mở form đăng nhập
+  [qua ] B003 benign 200  PL1=0   PL2=0   -  · Đăng nhập đúng tài khoản
+  [qua ] B004 benign 200  PL1=0   PL2=0   -  · Đăng nhập sai mật khẩu
+  [qua ] B005 benign 200  PL1=0   PL2=0   -  · Tìm kiếm một từ
+  [qua ] B006 benign 200  PL1=0   PL2=0   -  · Tìm kiếm nhiều từ + lọc danh mục
+  [qua ] B007 benign 200  PL1=0   PL2=0   -  · Tìm kiếm tiếng Việt có dấu
+  [qua ] B008 benign 200  PL1=0   PL2=0   -  · Chọn danh mục, không nhập từ khóa
+  [qua ] B009 benign 200  PL1=0   PL2=0   -  · Xem sản phẩm id=1
+  [qua ] B010 benign 200  PL1=0   PL2=0   -  · Xem sản phẩm id=2
+  [qua ] B011 benign 200  PL1=0   PL2=0   -  · Xem sản phẩm id=3
+  [qua ] B012 benign 200  PL1=0   PL2=0   -  · Xem sản phẩm id=4
+  [qua ] B013 benign 200  PL1=0   PL2=0   -  · Xem sản phẩm id=5
+  [qua ] B014 benign 200  PL1=0   PL2=0   -  · Xem sản phẩm id=6
+  [qua ] B015 benign 200  PL1=0   PL2=0   -  · Sản phẩm với view và ref
+  [qua ] B016 benign 200  PL1=0   PL2=0   -  · Sản phẩm không tồn tại (id hợp lệ)
+  [qua ] B017 benign 200  PL1=0   PL2=0   -  · Mở form góp ý
+  [qua ] B018 benign 302  PL1=0   PL2=0   -  · Gửi góp ý (form thường)
+  [qua ] B019 benign 302  PL1=0   PL2=0   -  · Góp ý có tên chứa dấu nháy đơn
+  [qua ] B020 benign 302  PL1=0   PL2=0   -  · Góp ý có đường link và email có dấu +
+  [qua ] B021 benign 302  PL1=0   PL2=0   -  · Gửi góp ý kèm tệp (multipart)
+  [qua ] B022 benign 201  PL1=0   PL2=0   -  · API: gửi góp ý JSON
+  [qua ] B023 benign 200  PL1=0   PL2=0   -  · API: danh sách sản phẩm
+  [qua ] B024 benign 200  PL1=0   PL2=0   -  · Tìm kiếm có ký tự + & #
+  [qua ] B025 benign 200  PL1=0   PL2=0   -  · Tìm kiếm có dấu %
+  [qua ] B026 benign 200  PL1=0   PL2=0   -  · Tìm kiếm có dấu nháy đơn
+  [qua ] B027 benign 200  PL1=0   PL2=0   -  · Tìm kiếm có dấu <
+  [qua ] B028 benign 200  PL1=0   PL2=0   -  · Tìm kiếm có từ khóa tiếng Anh trùng từ SQL
+  [qua ] B029 benign 200  PL1=0   PL2=0   -  · Tìm kiếm có hai dấu gạch ngang
+  [qua ] B030 benign 200  PL1=0   PL2=0   -  · Tìm kiếm có dấu chấm phẩy
+  [qua ] B031 benign 200  PL1=0   PL2=0   -  · Tìm kiếm có dấu #
+  [qua ] B032 benign 200  PL1=0   PL2=0   -  · Tìm kiếm có dấu / và !
+  [qua ] B033 benign 200  PL1=0   PL2=0   -  · Tham số ref chứa URL có query string
+  [qua ] B034 benign 200  PL1=0   PL2=0   -  · Tham số sort có dấu -
+  [qua ] B035 benign 200  PL1=0   PL2=0   -  · Đăng nhập với mật khẩu mạnh có dấu nháy và ký tự đ
+  [qua ] B036 benign 200  PL1=0   PL2=0   -  · Đăng nhập với mật khẩu có = ; &
+  [qua ] B037 benign 302  PL1=0   PL2=0   -  · Góp ý có tên chứa dấu nháy và nội dung nhiều dấu c
+  [qua ] B038 benign 302  PL1=0   PL2=0   -  · Góp ý chứa URL có query string
+  [qua ] B039 benign 302  PL1=0   PL2=0   -  · Góp ý có emoji, ký hiệu <3
+  [qua ] B040 benign 302  PL1=0   PL2=0   -  · Góp ý có ký tự | ( ) -> 
+  [qua ] B041 benign 302  PL1=0   PL2=0   -  · Góp ý kỹ thuật có nhắc tới lệnh hệ thống
+  [qua ] B042 benign 302  PL1=0   PL2=0   -  · Góp ý có phép tính và dấu ngoặc kép
+  [qua ] B043 benign 201  PL1=0   PL2=0   -  · API JSON có dấu = ; " ~
+  [qua ] B044 benign 302  PL1=0   PL2=0   -  · Multipart kèm tệp văn bản dạng key=value
+
+Đã ghi kết quả: evidence/replay_benign_pl1_2026-11-17.jsonl
+
+=== KẾT QUẢ (0 tấn công, 44 hợp lệ; lớp dương = tấn công) ===
+Dự đoán                              TP   FP   FN   TN  Precision   Recall      F1
+WAF thực tế chặn (403)                0    0    0   44          -        -       -
+PL1: điểm >= 5                        0    0    0   44          -        -       -
+PL2: điểm >= 5                        0    0    0   44          -        -       -
+Có luật khớp (ở PL đang ghi log)      0    0    0   44          -        -       -
+Luật khớp trên request hợp lệ: không có
+Chưa có mẫu tấn công trong bộ dữ liệu: Recall/F1 chưa tính được.

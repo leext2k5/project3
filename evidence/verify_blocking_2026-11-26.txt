@@ -1,0 +1,30 @@
+| Thời gian (UTC) | Request | Loại tấn công | Luật khớp | Điểm | WAF | Tới Flask | Đánh giá |
+|---|---|---|---|---|---|---|---|
+| 2026-11-25 02:21:53 | `GET /search?q=1234 OR 1=1` | SQL Injection | 942100 | 5 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:19 | `GET /search?q=' OR '1'='1` | SQL Injection | 942100 | 5 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:19 | `POST /login` | SQL Injection | 942100 | 5 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:19 | `GET /search?q=<script>alert(1)</script>` | Cross-Site Scripting | 941100, 941110, 941160, 941390 | 20 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:19 | `POST /feedback` | Cross-Site Scripting | 941100, 941120, 941160, 941390 | 20 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:19 | `GET /search?q=127.0.0.1; cat /etc/passwd` | Command Injection / RCE, Path Traversal / LFI | 930120, 932160 | 10 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:19 | `GET /product?id=1&view=../../../../etc/passwd` | Command Injection / RCE, Path Traversal / LFI | 930100, 930110, 930110, 930120, 932160 | 30 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:19 | `GET /search?q=../../../windows/win.ini` | Path Traversal / LFI | 930100, 930110, 930110, 930120 | 25 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:39 | `GET /search?q=' OR '1'='1` | SQL Injection | 942100 | 5 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:39 | `POST /login` | SQL Injection | 942100 | 5 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:39 | `GET /search?q=<script>alert(1)</script>` | Cross-Site Scripting | 941100, 941110, 941160, 941390 | 20 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:39 | `POST /feedback` | Cross-Site Scripting | 941100, 941120, 941160, 941390 | 20 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:39 | `GET /search?q=127.0.0.1; cat /etc/passwd` | Command Injection / RCE, Path Traversal / LFI | 930120, 932160 | 10 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:40 | `GET /product?id=1&view=../../../../etc/passwd` | Command Injection / RCE, Path Traversal / LFI | 930100, 930110, 930110, 930120, 932160 | 30 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:40 | `GET /search?q=../../../windows/win.ini` | Path Traversal / LFI | 930100, 930110, 930110, 930120 | 25 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:40 | `GET /search?q=127.0.0.1; whoami` | Command Injection / RCE | 932235, 932260, 932340, 932380 | 20 | 403 CHẶN | KHÔNG | Đạt |
+| 2026-11-26 09:00:40 | `GET /search?q=127.0.0.1 && uname -a` | Command Injection / RCE | 932235, 932260 | 10 | 403 CHẶN | KHÔNG | Đạt |
+
+=== KẾT QUẢ ĐỐI CHIẾU ===
+Sự kiện có luật khớp            : 17
+Bị WAF chặn                     : 17
+Bị chặn nhưng vẫn tới Flask     : 0
+Nhất quán giữa WAF và Flask     : 17/17
+Theo loại tấn công (bị chặn/tổng):
+  6/6  Command Injection / RCE
+  6/6  Path Traversal / LFI
+  5/5  SQL Injection
+  4/4  Cross-Site Scripting

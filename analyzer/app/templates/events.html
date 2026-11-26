@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Sự kiện · AI-WAF Analyzer{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Sự kiện</h1>
+  <p class="muted">Mỗi dòng là một request được WAF ghi vào audit log.</p>
+</div>
+
+<form class="filters" method="get" action="/events">
+  <label>Tìm trong URI <input name="q" value="{{ params.get('q', '') }}" size="16"></label>
+  <label>IP <input name="ip" value="{{ params.get('ip', '') }}" size="13"></label>
+  <label>Endpoint <input name="path" value="{{ params.get('path', '') }}" size="12"></label>
+  <label>Method
+    <select name="method">
+      <option value="">Tất cả</option>
+      {% for x in ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] %}<option {{ 'selected' if params.get('method') == x }}>{{ x }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Loại tấn công
+    <select name="category">
+      <option value="">Tất cả</option>
+      {% for c in options.categories %}<option value="{{ c }}" {{ 'selected' if params.get('category') == c }}>{{ c }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Luật
+    <select name="rule">
+      <option value="">Tất cả</option>
+      {% for r in options.rules %}<option value="{{ r.rule_id }}" {{ 'selected' if params.get('rule') == r.rule_id }}>{{ r.rule_id }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Hành động
+    <select name="blocked">
+      <option value="">Tất cả</option>
+      <option value="1" {{ 'selected' if params.get('blocked') == '1' }}>Bị chặn</option>
+      <option value="0" {{ 'selected' if params.get('blocked') == '0' }}>Cho qua</option>
+    </select>
+  </label>
+  <label>Thời gian
+    <select name="range">
+      <option value="">Tất cả</option>
+      {% for k, label in RANGE_LABELS.items() if k != 'all' %}<option value="{{ k }}" {{ 'selected' if params.get('range') == k }}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="check"><input type="checkbox" name="alerts_only" value="1" {{ 'checked' if params.get('alerts_only') }}> Chỉ có luật khớp</label>
+  <button type="submit">Lọc</button>
+  <a class="reset" href="/events">Bỏ lọc</a>
+</form>
+
+<div class="table-wrap">
+<table class="list">
+  <thead><tr><th>Thời gian</th><th>IP</th><th>Request</th><th>Loại tấn công</th><th>Luật</th><th class="num-cell">Điểm</th><th>WAF</th><th>Nhóm</th></tr></thead>
+  <tbody>
+  {% for e in rows %}
+    <tr class="{{ 'row-blocked' if e.blocked }}">
+      <td class="nowrap"><a href="/events/{{ e.id }}">{{ e.time | localtime }}</a></td>
+      <td>{{ e.client_ip }}</td>
+      <td><code>{{ e.method }} {{ e.uri | decode | truncate_mid(80) }}</code>
+        {% if e.redacted %}<span class="tag tag-redacted" title="Đã che dữ liệu nhạy cảm">đã che</span>{% endif %}</td>
+      <td>{{ m.cats(e.categories) }}</td>
+      <td>{{ m.rules(e.rule_ids) }}</td>
+      <td class="num-cell">{{ e.anomaly_score }}</td>
+      <td>{{ m.action(e.blocked, e.status, e.engine) }}</td>
+      <td>{% if e.group_id %}<a href="/groups/{{ e.group_id }}">#{{ e.group_id }}</a>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="muted">Không có sự kiện nào.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{{ m.pager(page_no, pages, total, url_with) }}
+{% endblock %}

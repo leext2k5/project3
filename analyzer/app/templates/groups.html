@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Nhóm cảnh báo · AI-WAF Analyzer{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Nhóm cảnh báo</h1>
+  <p class="muted">Sự kiện cùng IP, cùng endpoint, cùng bộ luật và gần nhau về thời gian được gộp thành một nhóm. Người quản trị xử lý theo nhóm.</p>
+</div>
+
+<form class="filters" method="get" action="/groups">
+  <label>Trạng thái
+    <select name="status">
+      <option value="">Tất cả</option>
+      {% for s in options.statuses %}<option value="{{ s }}" {{ 'selected' if params.get('status') == s }}>{{ s | status_label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Loại tấn công
+    <select name="category">
+      <option value="">Tất cả</option>
+      {% for c in options.categories %}<option value="{{ c }}" {{ 'selected' if params.get('category') == c }}>{{ c }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Luật
+    <select name="rule">
+      <option value="">Tất cả</option>
+      {% for r in options.rules %}<option value="{{ r.rule_id }}" {{ 'selected' if params.get('rule') == r.rule_id }}>{{ r.rule_id }} · {{ r.msg | truncate_mid(40) }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Hành động
+    <select name="blocked">
+      <option value="">Tất cả</option>
+      <option value="1" {{ 'selected' if params.get('blocked') == '1' }}>Có request bị chặn</option>
+      <option value="0" {{ 'selected' if params.get('blocked') == '0' }}>Không bị chặn</option>
+    </select>
+  </label>
+  <label>Thời gian
+    <select name="range">
+      <option value="">Tất cả</option>
+      {% for k, label in RANGE_LABELS.items() if k != 'all' %}<option value="{{ k }}" {{ 'selected' if params.get('range') == k }}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>IP <input name="ip" value="{{ params.get('ip', '') }}" placeholder="172.21.0.1" size="13"></label>
+  <label>Endpoint <input name="path" value="{{ params.get('path', '') }}" placeholder="/search" size="12"></label>
+  <button type="submit">Lọc</button>
+  <a class="reset" href="/groups">Bỏ lọc</a>
+</form>
+
+{{ m.groups_table(rows) }}
+{{ m.pager(page_no, pages, total, url_with) }}
+{% endblock %}

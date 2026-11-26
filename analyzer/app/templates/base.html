@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}AI-WAF Analyzer{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body data-latest-count="{{ latest.count }}">
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="/">AI-WAF <span>Analyzer</span></a>
+    <nav>
+      {% set path = request.url.path %}
+      <a href="/" class="{{ 'active' if path == '/' }}">Tổng quan</a>
+      <a href="/groups" class="{{ 'active' if path.startswith('/groups') }}">Nhóm cảnh báo</a>
+      <a href="/events" class="{{ 'active' if path.startswith('/events') }}">Sự kiện</a>
+      <a href="/docs">API</a>
+    </nav>
+    <label class="autorefresh" title="Tự tải lại trang khi có sự kiện mới">
+      <input type="checkbox" id="autorefresh"> Tự làm mới
+    </label>
+  </div>
+</header>
+<main class="wrap">
+  {% block content %}{% endblock %}
+</main>
+<footer class="wrap footer">
+  {{ latest.count }} sự kiện trong CSDL · lần nhận gần nhất {{ latest.ingested_at | localtime }}
+  {% if collector %} · collector: {{ collector.stats.ingested }} sự kiện mới từ khi khởi động
+    {%- if collector.stats.bad_lines %}, {{ collector.stats.bad_lines }} dòng lỗi{% endif %}{% endif %}
+  · giờ hiển thị {{ tz_label }}
+</footer>
+</body>
+</html>

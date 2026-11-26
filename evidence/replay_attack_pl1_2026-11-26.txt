@@ -1,0 +1,21 @@
+Phát lại 10 mẫu từ labeled_v1.jsonl tới http://localhost:8080
+  [CHẶN] A001 attack 403  PL1=5   PL2=5   942100(PL1)  · SQLi tautology trong ô tìm kiếm
+  [CHẶN] A002 attack 403  PL1=5   PL2=5   942100(PL1)  · SQLi vượt qua đăng nhập ở ô tên đăng nhập
+  [CHẶN] A003 attack 403  PL1=20  PL2=20  941100(PL1), 941110(PL1), 941160(PL1), 941390(PL1)  · Reflected XSS thẻ script trong ô tìm kiếm
+  [CHẶN] A004 attack 403  PL1=20  PL2=20  941100(PL1), 941120(PL1), 941160(PL1), 941390(PL1)  · XSS thuộc tính sự kiện trong form góp ý
+  [CHẶN] A005 attack 403  PL1=10  PL2=10  930120(PL1), 932160(PL1)  · Command Injection nối lệnh bằng dấu ;
+  [qua ] A006 attack 200  PL1=0   PL2=0   -  · Command Injection nối lệnh bằng pipe
+  [CHẶN] A007 attack 403  PL1=25  PL2=25  930100(PL1), 930110(PL1), 930110(PL1), 930120(PL1), 932160(PL1)  · Path Traversal ở tham số view (id hợp lệ để không 
+  [CHẶN] A008 attack 403  PL1=20  PL2=20  930100(PL1), 930110(PL1), 930110(PL1), 930120(PL1)  · Path Traversal tới tệp hệ thống Windows
+  [CHẶN] A009 attack 403  PL1=20  PL2=20  932235(PL1), 932260(PL1), 932340(PL1), 932380(PL1)  · Command Injection nối lệnh bằng ; không kèm đường 
+  [CHẶN] A010 attack 403  PL1=10  PL2=10  932235(PL1), 932260(PL1)  · Command Injection nối lệnh bằng &&
+
+Đã ghi kết quả: evidence/replay_attack_pl1_2026-11-26.jsonl
+
+=== KẾT QUẢ (10 tấn công, 0 hợp lệ; lớp dương = tấn công) ===
+Dự đoán                              TP   FP   FN   TN  Precision   Recall      F1
+WAF thực tế chặn (403)                9    0    1    0      1.000    0.900   0.947
+PL1: điểm >= 5                        9    0    1    0      1.000    0.900   0.947
+PL2: điểm >= 5                        9    0    1    0      1.000    0.900   0.947
+Có luật khớp (ở PL đang ghi log)      9    0    1    0      1.000    0.900   0.947
+Luật khớp trên request hợp lệ: không có

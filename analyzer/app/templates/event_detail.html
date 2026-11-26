@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Sự kiện {{ e.id }} · AI-WAF Analyzer{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/events">← Sự kiện</a>{% if e.group_id %} · <a href="/groups/{{ e.group_id }}">Nhóm #{{ e.group_id }}</a>{% endif %}</p>
+<div class="page-head">
+  <h1>Sự kiện <code>{{ e.id }}</code> {{ m.action(e.blocked, e.status, e.engine) }}</h1>
+</div>
+
+{% if e.redacted %}
+<p class="notice">Một số giá trị nhạy cảm (mật khẩu, cookie, token…) đã được che thành <code>[REDACTED:độ dài]</code> trước khi lưu. Bản gốc chỉ có trong audit log của WAF.</p>
+{% endif %}
+
+<section class="panel">
+  <h2>Request</h2>
+  <dl class="kv">
+    <dt>Thời gian</dt><dd>{{ e.time | localtime }} ({{ tz_label }})</dd>
+    <dt>IP nguồn</dt><dd><a href="/events?ip={{ e.client_ip | urlencode }}">{{ e.client_ip }}</a></dd>
+    <dt>Request</dt><dd><code class="data">{{ e.method }} {{ e.uri }}</code></dd>
+    <dt>URI đã giải mã</dt><dd><code class="data">{{ e.uri | decode }}</code></dd>
+    <dt>Host</dt><dd><code>{{ e.host }}</code></dd>
+    <dt>User-Agent</dt><dd><code class="data">{{ e.user_agent }}</code></dd>
+    <dt>Chế độ WAF</dt><dd>{{ e.engine }}</dd>
+    <dt>Phản hồi</dt><dd>{{ e.status }}{{ ' (bị WAF chặn)' if e.blocked }}</dd>
+    <dt>Anomaly score</dt><dd>{{ e.anomaly_score }}</dd>
+    <dt>Loại tấn công</dt><dd>{{ m.cats(e.categories) }}</dd>
+  </dl>
+</section>
+
+<section class="panel">
+  <h2>Luật khớp</h2>
+  <div class="table-wrap">
+  <table class="list">
+    <thead><tr><th>Luật</th><th>Mô tả</th><th>Mức độ</th><th>PL</th><th class="num-cell">Điểm</th><th>Biến bị khớp</th><th>Dữ liệu khớp</th></tr></thead>
+    <tbody>
+    {% for r in e.rules %}
+      <tr>
+        <td><a class="rule" href="/groups?rule={{ r.rule_id }}">{{ r.rule_id }}</a></td>
+        <td>{{ r.msg }}</td>
+        <td>{{ r.severity }}</td>
+        <td>{{ r.paranoia_level or '-' }}</td>
+        <td class="num-cell">{{ r.score }}</td>
+        <td><code>{{ r.variable or '-' }}</code></td>
+        <td><code class="data">{{ r.data }}</code></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="7" class="muted">Không có luật nào khớp.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<div class="grid2">
+  <section class="panel">
+    <h2>Header</h2>
+    <table class="compact kvtable">
+      {% for k, v in (e.request_headers or {}).items() %}
+        <tr><th>{{ k }}</th><td><code class="data">{{ v }}</code></td></tr>
+      {% endfor %}
+    </table>
+  </section>
+  <section class="panel">
+    <h2>Body</h2>
+    {% if e.request_body %}<pre class="body">{{ e.request_body }}</pre>{% else %}<p class="muted">Không có body.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

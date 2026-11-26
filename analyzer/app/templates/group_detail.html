@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Nhóm #{{ g.id }} · AI-WAF Analyzer{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/groups">← Nhóm cảnh báo</a></p>
+<div class="page-head">
+  <h1>Nhóm #{{ g.id }} {{ m.status_badge(g.status) }}</h1>
+</div>
+
+<div class="grid2">
+  <section class="panel">
+    <h2>Thông tin nhóm</h2>
+    <dl class="kv">
+      <dt>IP nguồn</dt><dd><a href="/groups?ip={{ g.client_ip | urlencode }}">{{ g.client_ip }}</a></dd>
+      <dt>Endpoint</dt><dd><code>{{ g.path }}</code></dd>
+      <dt>Loại tấn công</dt><dd>{{ m.cats(g.categories) }}</dd>
+      <dt>Luật khớp</dt><dd>{{ m.rules(g.rule_ids) }}</dd>
+      <dt>Số sự kiện</dt><dd>{{ g.event_count }} ({{ g.blocked_count }} bị chặn)</dd>
+      <dt>Điểm cao nhất</dt><dd>{{ g.max_score }}</dd>
+      <dt>Lần đầu</dt><dd>{{ g.first_seen | localtime }}</dd>
+      <dt>Lần cuối</dt><dd>{{ g.last_seen | localtime }}</dd>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <h2>Xử lý</h2>
+    <p class="muted">Đánh giá của người quản trị. Nhóm đánh dấu <b>Báo nhầm</b> là ứng viên để viết luật loại trừ (exclusion rule); đây cũng là nhãn để đánh giá AI ở Giai đoạn 4.</p>
+    <textarea id="note" maxlength="1000" rows="3" placeholder="Ghi chú (không bắt buộc)">{{ g.note or '' }}</textarea>
+    <div class="actions" data-group="{{ g.id }}">
+      <button class="js-status btn-confirm" data-status="confirmed">Xác nhận tấn công</button>
+      <button class="js-status btn-fp" data-status="false_positive">Báo nhầm</button>
+      <button class="js-status btn-ignore" data-status="ignored">Bỏ qua</button>
+      <button class="js-status btn-reset" data-status="new">Đặt lại</button>
+    </div>
+    <p id="status-msg" class="muted" role="status"></p>
+    {% if g.status_updated_at %}<p class="muted">Cập nhật lần cuối: {{ g.status_updated_at | localtime }}</p>{% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Phân tích AI</h2>
+  {% for a in g.ai_analysis %}
+    <div class="ai-box">
+      <p><b>{{ a.verdict or '-' }}</b> · {{ a.attack_type or '-' }} · độ tin cậy {{ a.confidence if a.confidence is not none else '-' }} · {{ a.model or '' }} · {{ a.created_at | localtime }}</p>
+      {% if a.explanation %}<p>{{ a.explanation }}</p>{% endif %}
+      {% if a.recommendation %}<p><b>Đề xuất:</b> {{ a.recommendation }}</p>{% endif %}
+      {% if a.error %}<p class="error">Lỗi: {{ a.error }}</p>{% endif %}
+    </div>
+  {% else %}
+    <p class="muted">Chưa có phân tích AI cho nhóm này (tích hợp ở Giai đoạn 3).</p>
+  {% endfor %}
+</section>
+
+<section class="panel">
+  <h2>Luật khớp trong nhóm</h2>
+  <div class="table-wrap">
+  <table class="list">
+    <thead><tr><th>Luật</th><th>Mô tả</th><th>Mức độ</th><th>PL</th><th class="num-cell">Điểm</th><th>Biến bị khớp</th><th>Dữ liệu khớp (mẫu)</th><th class="num-cell">Lần</th></tr></thead>
+    <tbody>
+    {% for r in g.rules %}
+      <tr>
+        <td><span class="rule">{{ r.rule_id }}</span></td>
+        <td>{{ r.msg }}</td>
+        <td>{{ r.severity }}</td>
+        <td>{{ r.paranoia_level or '-' }}</td>
+        <td class="num-cell">{{ r.score }}</td>
+        <td><code>{{ r.variables or '-' }}</code></td>
+        <td><code class="data">{{ r.sample_data | truncate_mid(160) }}</code></td>
+        <td class="num-cell">{{ r.n }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="muted">Không có luật nào khớp (sự kiện được ghi do mã trạng thái lỗi).</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Sự kiện trong nhóm{% if g.event_count > g.events | length %} ({{ g.events | length }}/{{ g.event_count }} gần nhất){% endif %}</h2>
+  <div class="table-wrap">
+  <table class="list">
+    <thead><tr><th>Thời gian</th><th>Request</th><th>WAF</th><th class="num-cell">Điểm</th><th></th></tr></thead>
+    <tbody>
+    {% for e in g.events %}
+      <tr class="{{ 'row-blocked' if e.blocked }}">
+        <td class="nowrap"><a href="/events/{{ e.id }}">{{ e.time | localtime }}</a></td>
+        <td><code>{{ e.method }} {{ e.uri | decode | truncate_mid(100) }}</code></td>
+        <td>{{ m.action(e.blocked, e.status, e.engine) }}</td>
+        <td class="num-cell">{{ e.anomaly_score }}</td>
+        <td>{% if e.redacted %}<span class="tag tag-redacted" title="Đã che dữ liệu nhạy cảm">đã che</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

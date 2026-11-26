@@ -1,0 +1,60 @@
+{% macro status_badge(s) -%}
+  <span class="badge status-{{ s }}">{{ s | status_label }}</span>
+{%- endmacro %}
+
+{% macro cats(list) -%}
+  {% for c in list %}<span class="tag">{{ c }}</span>{% else %}<span class="muted">-</span>{% endfor %}
+{%- endmacro %}
+
+{% macro rules(rule_ids) -%}
+  {% for r in (rule_ids or '').split(',') if r %}<a class="rule" href="/groups?rule={{ r }}">{{ r }}</a>{% else %}<span class="muted">-</span>{% endfor %}
+{%- endmacro %}
+
+{% macro action(blocked, status, engine) -%}
+  {% if blocked %}<span class="badge blocked">Chặn {{ status }}</span>
+  {%- else %}<span class="badge passed">Cho qua {{ status }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro pager(page_no, pages, total, url_with) -%}
+  <div class="pager">
+    <span>{{ total }} kết quả · trang {{ page_no }}/{{ pages }}</span>
+    {% if page_no > 1 %}<a href="{{ url_with(page=page_no - 1) }}">← Trước</a>{% endif %}
+    {% if page_no < pages %}<a href="{{ url_with(page=page_no + 1) }}">Sau →</a>{% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro groups_table(rows) -%}
+  <div class="table-wrap">
+  <table class="list">
+    <thead><tr>
+      <th>#</th><th>Lần cuối</th><th>IP</th><th>Endpoint</th><th>Loại tấn công</th><th>Luật</th>
+      <th class="num-cell">Sự kiện</th><th class="num-cell">Bị chặn</th><th class="num-cell">Điểm</th><th>Trạng thái</th><th>AI</th>
+    </tr></thead>
+    <tbody>
+    {% for g in rows %}
+      <tr class="{{ 'row-blocked' if g.blocked_count }}">
+        <td><a href="/groups/{{ g.id }}">#{{ g.id }}</a></td>
+        <td class="nowrap">{{ g.last_seen | localtime }}</td>
+        <td>{{ g.client_ip }}</td>
+        <td><code>{{ g.path | truncate_mid(40) }}</code></td>
+        <td>{{ cats(g.categories) }}</td>
+        <td>{{ rules(g.rule_ids) }}</td>
+        <td class="num-cell">{{ g.event_count }}</td>
+        <td class="num-cell">{{ g.blocked_count }}</td>
+        <td class="num-cell">{{ g.max_score }}</td>
+        <td>{{ status_badge(g.status) }}</td>
+        <td>{{ '✓' if g.ai_count else '-' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="11" class="muted">Không có nhóm nào.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{%- endmacro %}
+
+{% macro hbar(value, max) -%}
+  <svg class="hbar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+    <rect width="{{ (100 * value / max) if max else 0 }}" height="10"></rect>
+  </svg>
+{%- endmacro %}
