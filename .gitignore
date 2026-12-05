@@ -5,6 +5,9 @@ logs/waf/*
 # CSDL của analyzer (Giai đoạn 2), tạo lại được từ audit log
 data/
 
+# Khóa API của AI (Giai đoạn 3): không bao giờ đưa lên git
+secrets.env
+
 # Báo cáo đề tài (không đưa lên git) và tàn dư npm
 report/
 node_modules/

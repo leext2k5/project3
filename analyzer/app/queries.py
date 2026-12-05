@@ -28,7 +28,7 @@ def _row(r: sqlite3.Row | None) -> dict | None:
     if r is None:
         return None
     d = dict(r)
-    for k in ("categories", "tags", "request_headers"):
+    for k in ("categories", "tags", "request_headers", "evidence", "flags"):
         if k in d and isinstance(d[k], str):
             try:
                 d[k] = json.loads(d[k])
@@ -76,6 +76,7 @@ def stats(conn: sqlite3.Connection, since: str | None = None) -> dict:
         "top_rules": top_rules,
         "top_ips": top_ips,
         "top_paths": top_paths,
+        "ai": ai_summary(conn, since),
         "latest": latest(conn),
     }
 
@@ -134,18 +135,43 @@ def _group_filters(f: dict) -> tuple[str, list]:
         cond.append("g.last_seen >= ?"); args.append(f["since"])
     if f.get("blocked") in ("1", "0"):
         cond.append("g.blocked_count > 0" if f["blocked"] == "1" else "g.blocked_count = 0")
+    if f.get("ai") == "none":
+        cond.append(f"{AI_VERDICT_SQL} IS NULL")
+    elif f.get("ai"):
+        cond.append(f"{AI_VERDICT_SQL} = ?"); args.append(f["ai"])
     return ("WHERE " + " AND ".join(cond)) if cond else "", args
+
+
+# Kết luận của lần phân tích AI thành công gần nhất của nhóm g
+AI_VERDICT_SQL = ("(SELECT a.verdict FROM ai_analysis a WHERE a.group_id = g.id AND a.error IS NULL "
+                  "ORDER BY a.created_at DESC, a.id DESC LIMIT 1)")
+AI_VERDICTS = ("attack", "false_positive", "uncertain")
 
 
 def list_groups(conn: sqlite3.Connection, filters: dict, limit: int = 50, offset: int = 0) -> tuple[list, int]:
     where, args = _group_filters(filters)
     total = conn.execute(f"SELECT count(*) FROM alert_groups g {where}", args).fetchone()[0]
     rows = conn.execute(
-        f"SELECT g.*, (SELECT count(*) FROM ai_analysis a WHERE a.group_id = g.id) AS ai_count "
+        f"SELECT g.*, (SELECT count(*) FROM ai_analysis a WHERE a.group_id = g.id) AS ai_count, "
+        f"{AI_VERDICT_SQL} AS ai_verdict "
         f"FROM alert_groups g {where} ORDER BY g.last_seen DESC, g.id DESC LIMIT ? OFFSET ?",
         args + [limit, offset],
     ).fetchall()
     return [_row(r) for r in rows], total
+
+
+def get_analysis(conn: sqlite3.Connection, aid: int) -> dict | None:
+    return _row(conn.execute("SELECT * FROM ai_analysis WHERE id = ?", (aid,)).fetchone())
+
+
+def ai_summary(conn: sqlite3.Connection, since: str | None = None) -> dict:
+    """Số nhóm (có luật khớp) theo kết luận AI gần nhất; 'none' = chưa có kết quả AI."""
+    where = "WHERE g.rule_ids != ''" + (" AND g.last_seen >= ?" if since else "")
+    out = {v: 0 for v in AI_VERDICTS + ("none",)}
+    for r in conn.execute(f"SELECT {AI_VERDICT_SQL} AS v, count(*) AS n FROM alert_groups g {where} GROUP BY v",
+                          [since] if since else []):
+        out[r["v"] or "none"] = r["n"]
+    return out
 
 
 def get_group(conn: sqlite3.Connection, gid: int, event_limit: int = 200) -> dict | None:
@@ -163,7 +189,7 @@ def get_group(conn: sqlite3.Connection, gid: int, event_limit: int = 200) -> dic
         "FROM rule_matches m JOIN events e ON e.id = m.event_id WHERE e.group_id = ? "
         "GROUP BY m.rule_id ORDER BY max(m.score) DESC, m.rule_id", (gid,))]
     g["ai_analysis"] = [_row(r) for r in conn.execute(
-        "SELECT * FROM ai_analysis WHERE group_id = ? ORDER BY created_at DESC", (gid,))]
+        "SELECT * FROM ai_analysis WHERE group_id = ? ORDER BY created_at DESC, id DESC", (gid,))]
     return g
 
 

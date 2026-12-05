@@ -10,6 +10,9 @@ body, dữ liệu khớp). Dashboard vì vậy phải tự bảo vệ:
   - TrustedHostMiddleware chặn DNS rebinding (trang lạ trỏ tên miền về 127.0.0.1 để đọc dashboard);
   - request đổi dữ liệu (POST) có Origin khác dashboard bị từ chối (chống CSRF),
     và API chỉ nhận body JSON (form của trang lạ không gửi được JSON nếu không qua CORS).
+
+Giai đoạn 3: AI worker (thread nền thứ hai) tự phân tích nhóm mới; người quản trị cũng có thể
+bấm "Phân tích bằng AI". Kết quả AI chỉ là đề xuất: đổi trạng thái nhóm vẫn do người quản trị bấm.
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import config, queries
+from .ai import SUGGESTED_STATUS, AIBusy, AIService, AIUnavailable, AIWorker, build_payload, rule_based
 from .collector import Collector
 from .db import GROUP_STATUSES, connect, init_db
 
@@ -46,6 +50,14 @@ STATUS_LABELS = {
     "ignored": "Bỏ qua",
 }
 RANGE_LABELS = {"24h": "24 giờ", "7d": "7 ngày", "30d": "30 ngày", "all": "Tất cả"}
+VERDICT_LABELS = {"attack": "Tấn công", "false_positive": "Báo nhầm", "uncertain": "Chưa chắc chắn",
+                  "none": "Chưa phân tích"}
+ATTACK_TYPE_LABELS = {"sqli": "SQL Injection", "xss": "XSS", "cmdi": "Command Injection",
+                      "path_traversal": "Path Traversal / LFI", "rfi": "Remote File Inclusion",
+                      "protocol": "Vi phạm giao thức", "scanner": "Dò quét", "other": "Khác",
+                      "none": "Không phải tấn công"}
+SEVERITY_LABELS = {"high": "Cao", "medium": "Trung bình", "low": "Thấp", "info": "Thông tin"}
+TRIGGER_LABELS = {"auto": "tự động", "manual": "thủ công"}
 
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
@@ -53,18 +65,23 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    collector = Collector(config.DB_PATH, config.LOG_PATH)
+    collector = Collector(config.DB_PATH, config.LOG_PATH)  # tạo/nâng cấp CSDL trước khi AI worker chạy
+    ai = getattr(app.state, "ai_override", None) or AIService()
     stop = threading.Event()
-    thread = threading.Thread(target=collector.run_forever, args=(stop,), name="collector", daemon=True)
-    thread.start()
-    app.state.collector = collector
+    threads = [threading.Thread(target=collector.run_forever, args=(stop,), name="collector", daemon=True),
+               threading.Thread(target=AIWorker(ai, config.DB_PATH).run_forever, args=(stop,), name="ai",
+                                daemon=True)]
+    for t in threads:
+        t.start()
+    app.state.collector, app.state.ai = collector, ai
     yield
     stop.set()
-    thread.join(timeout=5)
+    for t in threads:
+        t.join(timeout=5)
 
 
-app = FastAPI(title="AI-WAF Analyzer", version="0.2.0", lifespan=lifespan,
-              description="API quản lý cảnh báo của WAF (Giai đoạn 2)")
+app = FastAPI(title="AI-WAF Analyzer", version="0.3.0", lifespan=lifespan,
+              description="API quản lý cảnh báo của WAF (Giai đoạn 2) và phân tích bằng AI (Giai đoạn 3)")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 
@@ -106,9 +123,14 @@ env.filters.update(
     localtime=localtime,
     decode=lambda s: unquote_plus(s or ""),
     status_label=lambda s: STATUS_LABELS.get(s, s),
+    verdict_label=lambda s: VERDICT_LABELS.get(s or "none", s),
+    attack_type_label=lambda s: ATTACK_TYPE_LABELS.get(s, s or "-"),
+    severity_label=lambda s: SEVERITY_LABELS.get(s, s or "-"),
+    trigger_label=lambda s: TRIGGER_LABELS.get(s, s or "-"),
+    pct=lambda x: "-" if x is None else f"{round(100 * x)}%",
     truncate_mid=lambda s, n=80: (s if len(s or "") <= n else s[: n - 1] + "…") if s else "",
 )
-env.globals.update(STATUS_LABELS=STATUS_LABELS, RANGE_LABELS=RANGE_LABELS,
+env.globals.update(STATUS_LABELS=STATUS_LABELS, RANGE_LABELS=RANGE_LABELS, VERDICT_LABELS=VERDICT_LABELS,
                    tz_label=f"UTC{config.DISPLAY_UTC_OFFSET:+d}")
 templates = Jinja2Templates(env=env)
 
@@ -142,6 +164,8 @@ def clean_filters(params, keys: tuple[str, ...]) -> dict:
             continue
         if k == "blocked" and v not in ("0", "1"):
             continue
+        if k == "ai" and v not in VERDICT_LABELS:
+            continue
         if k == "range":
             if v in queries.RANGES:
                 f["since"] = queries.since_for(v)
@@ -157,7 +181,7 @@ def page_number(params) -> int:
         return 1
 
 
-GROUP_KEYS = ("status", "ip", "path", "rule", "category", "blocked", "range")
+GROUP_KEYS = ("status", "ip", "path", "rule", "category", "blocked", "ai", "range")
 EVENT_KEYS = ("ip", "path", "method", "rule", "category", "blocked", "alerts_only", "q", "range")
 
 
@@ -209,6 +233,28 @@ def api_group_status(gid: int, body: StatusUpdate, conn=Depends(get_conn)):
     return g
 
 
+class AnalyzeRequest(BaseModel):
+    """Body JSON bắt buộc (dù rỗng): form của trang lạ không gửi được, giống API đổi trạng thái."""
+
+
+@app.post("/api/groups/{gid}/analyze", tags=["AI"])
+def api_group_analyze(gid: int, request: Request, body: AnalyzeRequest, conn=Depends(get_conn)):
+    """Phân tích nhóm bằng AI ngay. Chỉ lưu kết quả, không đổi trạng thái nhóm."""
+    try:
+        return request.app.state.ai.analyze_group(conn, gid, trigger="manual")
+    except LookupError:
+        raise HTTPException(404, "Không có nhóm này") from None
+    except AIUnavailable as exc:
+        raise HTTPException(503, str(exc)) from None
+    except AIBusy as exc:
+        raise HTTPException(429, str(exc), headers={"Retry-After": str(int(exc.retry_after) + 1)}) from None
+
+
+@app.get("/api/ai/status", tags=["AI"])
+def api_ai_status(request: Request, conn=Depends(get_conn)):
+    return request.app.state.ai.status(conn)
+
+
 @app.get("/api/events", tags=["sự kiện"])
 def api_events(request: Request, limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0),
                conn=Depends(get_conn)):
@@ -250,7 +296,12 @@ def group_page(request: Request, gid: int, conn=Depends(get_conn)):
     g = queries.get_group(conn, gid)
     if g is None:
         raise HTTPException(404, "Không có nhóm này")
-    return page(request, "group_detail.html", conn, g=g)
+    analyses = g["ai_analysis"]
+    latest_ok = next((a for a in analyses if not a["error"]), None)
+    return page(request, "group_detail.html", conn, g=g, ai_status=request.app.state.ai.status(conn),
+                ai_latest=latest_ok, ai_last_attempt=analyses[0] if analyses else None,
+                ai_suggested=SUGGESTED_STATUS.get(latest_ok["verdict"]) if latest_ok else None,
+                baseline=rule_based(build_payload(g, g["rules"], [])))
 
 
 @app.get("/events", response_class=HTMLResponse, include_in_schema=False)

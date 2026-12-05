@@ -14,6 +14,12 @@
       {% for s in options.statuses %}<option value="{{ s }}" {{ 'selected' if params.get('status') == s }}>{{ s | status_label }}</option>{% endfor %}
     </select>
   </label>
+  <label>Kết luận AI
+    <select name="ai">
+      <option value="">Tất cả</option>
+      {% for v, label in VERDICT_LABELS.items() %}<option value="{{ v }}" {{ 'selected' if params.get('ai') == v }}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
   <label>Loại tấn công
     <select name="category">
       <option value="">Tất cả</option>

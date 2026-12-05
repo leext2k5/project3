@@ -25,7 +25,9 @@ class ApiTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from app import config, main
+        from app.ai import AIService
 
+        main.app.state.ai_override = AIService(provider=None)  # không gọi API AI thật khi kiểm thử
         cls.tmp = tempfile.TemporaryDirectory()
         d = Path(cls.tmp.name)
         config.LOG_PATH = d / "modsec_audit.json"

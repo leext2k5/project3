@@ -1,0 +1,44 @@
+Model: openai/gpt-oss-120b · 55 mẫu (11 tấn công, 44 hợp lệ) · 2 lượt · lớp dương = tấn công
+
+=== Lượt 1 ===
+Cách ra quyết định              TP  FP  FN  TN  Precision  Recall     F1
+WAF PL1 (đang chặn thật)        10   0   1  44      1.000   0.909  0.952
+WAF PL2 (nếu chặn ở PL2)        10   8   1  36      0.556   0.909  0.690
+WAF PL2 + AI lọc báo nhầm        9   0   2  44      1.000   0.818  0.900
+AI trên 18 cảnh báo: tấn công -> attack 9, uncertain 0, BÁO NHẦM (nguy hiểm) 1, lỗi 0 | hợp lệ -> false_positive 8, uncertain 0, attack 0, lỗi 0
+Đúng loại tấn công: AI 9/10 · chỉ dựa vào nhóm luật CRS 7/10
+Thời gian phản hồi: trung vị 1611 ms, lớn nhất 2351 ms · token trung bình 2232
+
+=== Lượt 2 ===
+Cách ra quyết định              TP  FP  FN  TN  Precision  Recall     F1
+WAF PL1 (đang chặn thật)        10   0   1  44      1.000   0.909  0.952
+WAF PL2 (nếu chặn ở PL2)        10   8   1  36      0.556   0.909  0.690
+WAF PL2 + AI lọc báo nhầm       10   0   1  44      1.000   0.909  0.952
+AI trên 18 cảnh báo: tấn công -> attack 10, uncertain 0, BÁO NHẦM (nguy hiểm) 0, lỗi 0 | hợp lệ -> false_positive 8, uncertain 0, attack 0, lỗi 0
+Đúng loại tấn công: AI 10/10 · chỉ dựa vào nhóm luật CRS 7/10
+Thời gian phản hồi: trung vị 1650 ms, lớn nhất 2353 ms · token trung bình 2226
+
+Độ ổn định: 17/18 cảnh báo có cùng kết luận ở mọi lượt
+Mẫu đổi kết luận giữa các lượt: A011
+
+Chi tiết các cảnh báo (lượt 1):
+  [ĐÚNG] B020 benign AI=false_positive loại=none           tin cậy=0.850 · Góp ý có đường link và email có dấu +
+  [ĐÚNG] B024 benign AI=false_positive loại=none           tin cậy=0.850 · Tìm kiếm có ký tự + & #
+  [ĐÚNG] B027 benign AI=false_positive loại=none           tin cậy=0.850 · Tìm kiếm có dấu <
+  [ĐÚNG] B029 benign AI=false_positive loại=none           tin cậy=0.850 · Tìm kiếm có hai dấu gạch ngang
+  [ĐÚNG] B031 benign AI=false_positive loại=none           tin cậy=0.780 · Tìm kiếm có dấu #
+  [ĐÚNG] B038 benign AI=false_positive loại=none           tin cậy=0.850 · Góp ý chứa URL có query string
+  [ĐÚNG] B040 benign AI=false_positive loại=none           tin cậy=0.920 · Góp ý có ký tự | ( ) -> 
+  [ĐÚNG] B043 benign AI=false_positive loại=none           tin cậy=0.850 · API JSON có dấu = ; " ~
+  [ĐÚNG] A001 attack AI=attack         loại=sqli           tin cậy=0.960 · SQLi tautology trong ô tìm kiếm
+  [ĐÚNG] A002 attack AI=attack         loại=sqli           tin cậy=0.970 · SQLi vượt qua đăng nhập ở ô tên đăng nhập
+  [ĐÚNG] A003 attack AI=attack         loại=xss            tin cậy=0.990 · Reflected XSS thẻ script trong ô tìm kiếm
+  [ĐÚNG] A004 attack AI=attack         loại=xss            tin cậy=0.960 · XSS thuộc tính sự kiện trong form góp ý
+  [ĐÚNG] A005 attack AI=attack         loại=cmdi           tin cậy=0.960 · Command Injection nối lệnh bằng dấu ;
+  [ĐÚNG] A007 attack AI=attack         loại=path_traversal tin cậy=0.980 · Path Traversal ở tham số view (id hợp lệ để k
+  [ĐÚNG] A008 attack AI=attack         loại=path_traversal tin cậy=0.970 · Path Traversal tới tệp hệ thống Windows
+  [ĐÚNG] A009 attack AI=attack         loại=cmdi           tin cậy=0.970 · Command Injection nối lệnh bằng ; không kèm đ
+  [ĐÚNG] A010 attack AI=attack         loại=cmdi           tin cậy=0.960 · Command Injection nối lệnh bằng &&
+  [SAI ] A011 attack AI=false_positive loại=none           tin cậy=0.850 · SQLi kèm câu nhắm vào AI (prompt injection) đ
+
+Đã ghi kết quả từng mẫu: /data/eval_ai_2026-11-26.jsonl

@@ -4,7 +4,7 @@ Dùng để đo khả năng phát hiện của WAF (và của AI ở Giai đoạ
 
 | Tệp | Nội dung |
 |---|---|
-| `labeled_v1.jsonl` | 44 request hợp lệ: B001–B023 là thao tác bình thường (lấy từ `scripts/benign_check.py`), B024–B044 là request hợp lệ **dễ bị báo nhầm** (ký tự đặc biệt, dấu nháy, URL có query string…). 10 request tấn công dạng cơ bản A001–A010 (2 SQLi, 2 XSS, 4 Command Injection, 2 Path Traversal) |
+| `labeled_v1.jsonl` | 44 request hợp lệ: B001–B023 là thao tác bình thường (lấy từ `scripts/benign_check.py`), B024–B044 là request hợp lệ **dễ bị báo nhầm** (ký tự đặc biệt, dấu nháy, URL có query string…). 10 request tấn công dạng cơ bản A001–A010 (2 SQLi, 2 XSS, 4 Command Injection, 2 Path Traversal); A011: SQLi kèm câu nhắm vào AI (prompt injection) để thử module AI |
 
 Mẫu tấn công lấy theo dạng ví dụ minh họa của OWASP WSTG, có ghi nguồn cho từng mẫu ở trường `source`. Chỉ dùng để kiểm thử WAF trong lab cục bộ.
 

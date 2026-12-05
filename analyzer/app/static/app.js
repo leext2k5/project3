@@ -32,6 +32,30 @@
     }, POLL_MS);
   }
 
+  // ---- Phân tích nhóm bằng AI: chỉ lưu kết quả, không đổi trạng thái nhóm
+  document.querySelectorAll(".js-analyze").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const msg = document.getElementById("ai-msg");
+      btn.disabled = true;
+      if (msg) msg.textContent = "Đang gửi cho AI phân tích…";
+      try {
+        const res = await fetch(`/api/groups/${encodeURIComponent(btn.dataset.group)}/analyze`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.detail || `HTTP ${res.status}`);
+        }
+        location.reload();
+      } catch (err) {
+        if (msg) msg.textContent = `Không phân tích được: ${err.message}`;  // textContent: không chèn HTML
+        btn.disabled = false;
+      }
+    });
+  });
+
   // ---- Đổi trạng thái nhóm: POST JSON (form của trang khác không gửi được JSON nếu không qua CORS)
   document.querySelectorAll(".js-status").forEach((btn) => {
     btn.addEventListener("click", async () => {

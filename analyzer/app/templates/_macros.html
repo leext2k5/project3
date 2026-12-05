@@ -2,6 +2,12 @@
   <span class="badge status-{{ s }}">{{ s | status_label }}</span>
 {%- endmacro %}
 
+{% macro ai_badge(verdict, attempts) -%}
+  {% if verdict %}<span class="badge verdict-{{ verdict }}">{{ verdict | verdict_label }}</span>
+  {%- elif attempts %}<span class="muted" title="Đã thử phân tích nhưng lỗi">lỗi</span>
+  {%- else %}<span class="muted">-</span>{% endif %}
+{%- endmacro %}
+
 {% macro cats(list) -%}
   {% for c in list %}<span class="tag">{{ c }}</span>{% else %}<span class="muted">-</span>{% endfor %}
 {%- endmacro %}
@@ -43,7 +49,7 @@
         <td class="num-cell">{{ g.blocked_count }}</td>
         <td class="num-cell">{{ g.max_score }}</td>
         <td>{{ status_badge(g.status) }}</td>
-        <td>{{ '✓' if g.ai_count else '-' }}</td>
+        <td>{{ ai_badge(g.ai_verdict, g.ai_count) }}</td>
       </tr>
     {% else %}
       <tr><td colspan="11" class="muted">Không có nhóm nào.</td></tr>

@@ -143,6 +143,7 @@ def main() -> int:
             "id": c["id"], "label": c["label"], "attack_type": c.get("attack_type"),
             "fp_prone": c.get("fp_prone", False), "description": c.get("description", ""),
             "status": status, "blocked": status == 403,
+            "event_id": e["id"] if e else None,  # để analyzer/app/evaluate.py tìm sự kiện trong CSDL
             "rules": [{"id": x["id"], "pl": x["paranoia_level"], "score": x["score"],
                        "category": x["category"], "variable": x["variable"]} for x in rules],
             "detected": bool(rules),

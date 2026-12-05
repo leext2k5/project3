@@ -120,6 +120,21 @@ button:disabled { opacity: .5; cursor: default; }
 .pager { display: flex; gap: 14px; align-items: center; justify-content: flex-end; color: var(--muted); margin: 10px 0 20px; }
 .notice { background: var(--warn-bg); border: 1px solid #f3d7a6; border-radius: 8px; padding: 10px 14px; }
 .ai-box { border-left: 3px solid var(--accent); padding: 4px 12px; margin-bottom: 10px; }
+.ai-box.baseline { border-left-color: var(--line); }
+.ai-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.verdict-border-attack { border-left-color: var(--danger); }
+.verdict-border-false_positive { border-left-color: var(--accent); }
+.verdict-border-uncertain { border-left-color: var(--warn); }
+.verdict-attack { background: var(--danger-bg); color: var(--danger); }
+.verdict-false_positive { background: #e8eefc; color: var(--accent); }
+.verdict-uncertain { background: var(--warn-bg); color: var(--warn); }
+.evidence { margin: 4px 0 8px; padding-left: 20px; }
+.lbl { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.small { font-size: 12.5px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.panel-head h2 { margin-bottom: 0; }
+.btn-ai, .btn-agree { background: var(--topbar); border-color: var(--topbar); }
+details summary { cursor: pointer; color: var(--accent); margin: 6px 0; }
 
 @media (max-width: 700px) {
   .topbar-inner { height: auto; flex-wrap: wrap; gap: 8px; padding: 10px 16px; }

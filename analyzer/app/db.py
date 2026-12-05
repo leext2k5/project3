@@ -4,7 +4,8 @@
     rule_matches  các luật CRS khớp với từng sự kiện (n-1 với events)
     alert_groups  sự kiện gộp theo IP + endpoint + bộ luật + khoảng thời gian; người quản trị
                   xử lý ở mức nhóm (mới / xác nhận tấn công / báo nhầm / bỏ qua)
-    ai_analysis   kết quả AI phân tích một nhóm — để trống ở Giai đoạn 2, Giai đoạn 3 ghi vào
+    ai_analysis   kết quả AI phân tích một nhóm (Giai đoạn 3); mỗi lần phân tích một dòng,
+                  kể cả lần lỗi (để biết vì sao AI không có kết quả)
     collector_state  vị trí đã đọc trong tệp log, để khởi động lại không đọc lại từ đầu
 """
 
@@ -13,7 +14,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 GROUP_STATUSES = ("new", "confirmed", "false_positive", "ignored")
 
@@ -90,9 +91,19 @@ CREATE TABLE IF NOT EXISTS ai_analysis (
     explanation     TEXT,
     recommendation  TEXT,
     raw_response    TEXT,
-    error           TEXT
+    error           TEXT,
+    -- thêm ở phiên bản 2 (Giai đoạn 3)
+    severity        TEXT,                       -- high | medium | low | info
+    evidence        TEXT,                       -- JSON: danh sách bằng chứng
+    prompt_version  TEXT,
+    trigger         TEXT,                       -- auto | manual
+    latency_ms      INTEGER,
+    tokens          INTEGER,
+    raw_verdict     TEXT,                       -- kết luận gốc của AI trước chốt chặn phía server
+    flags           TEXT                        -- JSON: prompt_injection, fp_overridden
 );
 CREATE INDEX IF NOT EXISTS idx_ai_group ON ai_analysis (group_id);
+CREATE INDEX IF NOT EXISTS idx_ai_created ON ai_analysis (created_at);
 
 CREATE TABLE IF NOT EXISTS collector_state (
     key             TEXT PRIMARY KEY,
@@ -113,9 +124,24 @@ def connect(path: Path | str) -> sqlite3.Connection:
     return conn
 
 
+# Cột thêm vào ai_analysis ở phiên bản 2: CSDL tạo từ Giai đoạn 2 được bổ sung bằng ALTER TABLE
+AI_COLUMNS_V2 = {"severity": "TEXT", "evidence": "TEXT", "prompt_version": "TEXT", "trigger": "TEXT",
+                 "latency_ms": "INTEGER", "tokens": "INTEGER", "raw_verdict": "TEXT", "flags": "TEXT"}
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    have = {r["name"] for r in conn.execute("PRAGMA table_info(ai_analysis)")}
+    for name, typ in AI_COLUMNS_V2.items():
+        if name not in have:
+            conn.execute(f"ALTER TABLE ai_analysis ADD COLUMN {name} {typ}")
+
+
 def init_db(conn: sqlite3.Connection) -> None:
     # WAL: collector ghi trong khi API đọc mà không khóa nhau
     conn.execute("PRAGMA journal_mode = WAL")
+    # Bảng cũ được bổ sung cột trước, rồi mới tạo index trên cột mới
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'ai_analysis'").fetchone():
+        _migrate(conn)
     conn.executescript(SCHEMA)
     conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     conn.commit()

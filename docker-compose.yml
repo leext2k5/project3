@@ -82,17 +82,28 @@ services:
     build:
       context: .                      # cần scripts/parse_audit.py (xem .dockerignore ở thư mục gốc)
       dockerfile: analyzer/Dockerfile
-    image: ai-waf-lab/analyzer:phase2
+    image: ai-waf-lab/analyzer:phase3
     container_name: waf-lab-analyzer
     ports:
       - "127.0.0.1:${ANALYZER_PORT:-8000}:8000"   # dashboard chỉ mở trên localhost
     networks:
-      - mgmt
+      - mgmt                          # có đường ra Internet để gọi API của AI (Giai đoạn 3)
+    # Khóa API của AI: secrets.env (không có trên git). Thiếu tệp thì analyzer vẫn chạy, AI tắt
+    env_file:
+      - path: ./secrets.env
+        required: false
     environment:
       ANALYZER_LOG_PATH: /logs/modsec_audit.json
       ANALYZER_DB_PATH: /data/analyzer.db
       ANALYZER_GROUP_GAP_MINUTES: "10"
       ANALYZER_DISPLAY_UTC_OFFSET: "7"
+      # --- AI (Giai đoạn 3): groq | mock (giả lập, không gọi mạng) | off ---
+      AI_PROVIDER: ${AI_PROVIDER:-groq}
+      AI_BASE_URL: https://api.groq.com/openai/v1
+      AI_MODEL: openai/gpt-oss-120b
+      AI_REASONING_EFFORT: low
+      AI_AUTO: ${AI_AUTO:-1}          # tự phân tích nhóm mới; 0 = chỉ khi bấm nút
+      AI_DAILY_LIMIT: "300"           # tự giới hạn, dưới hạn mức 1.000 request/ngày của gói miễn phí
     volumes:
       - ./logs/waf:/logs:ro           # chỉ đọc: analyzer không sửa được log của WAF
       - ./data/analyzer:/data         # CSDL SQLite
@@ -113,4 +124,4 @@ networks:
     name: waf-lab-backend
     internal: true          # không có route ra ngoài, không thể publish port
   mgmt:
-    name: waf-lab-mgmt      # tách khỏi backend; Giai đoạn 3 analyzer cần ra Internet để gọi API của AI
+    name: waf-lab-mgmt      # tách khỏi backend; không internal: analyzer cần ra Internet để gọi API của AI

@@ -2,7 +2,7 @@
 
 Đề tài: **Nghiên cứu và phát triển hệ thống Web Application Firewall (WAF) tích hợp AI hỗ trợ phân tích và phát hiện tấn công ứng dụng web.**
 
-Hệ thống dùng **Nginx + ModSecurity v3 + OWASP Core Rule Set (CRS)** làm reverse proxy bảo vệ một website Flask thử nghiệm. Thành phần **analyzer** đọc log cảnh báo JSON của WAF, che dữ liệu nhạy cảm, gộp nhóm, lưu vào SQLite và cung cấp API + dashboard cho người quản trị; đây cũng là đầu vào cho module AI phân tích (Giai đoạn 3).
+Hệ thống dùng **Nginx + ModSecurity v3 + OWASP Core Rule Set (CRS)** làm reverse proxy bảo vệ một website Flask thử nghiệm. Thành phần **analyzer** đọc log cảnh báo JSON của WAF, che dữ liệu nhạy cảm, gộp nhóm, lưu vào SQLite và cung cấp API + dashboard cho người quản trị. **Module AI** (LLM qua API, mặc định Groq `gpt-oss-120b`) phân loại từng nhóm cảnh báo, giải thích và đề xuất xử lý; người quản trị là người quyết định.
 
 > ⚠️ **Cảnh báo:** website Flask trong `web/` **cố ý chứa lỗ hổng** (SQL Injection, Reflected XSS) để minh họa khả năng phát hiện/chặn của WAF. Chỉ chạy trong môi trường lab cục bộ. Không triển khai ra Internet.
 
@@ -11,9 +11,9 @@ Hệ thống dùng **Nginx + ModSecurity v3 + OWASP Core Rule Set (CRS)** làm r
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | WAF cơ bản: ModSecurity + CRS + Flask, ghi log, kiểm thử phát hiện/chặn và false positive | Hoàn thành: chặn cả 4 loại tấn công ở PL1 (9/10 mẫu, xem `evidence/replay_attack_pl1_2026-11-26.txt`) |
-| 2 | Quản lý cảnh báo: thu thập và chuẩn hóa log, che dữ liệu nhạy cảm, gộp nhóm, FastAPI + SQLite, dashboard, bộ request có nhãn | Đang thực hiện |
-| 3 | Tích hợp AI: phân loại, giải thích, đánh giá false positive, đề xuất xử lý | Chưa bắt đầu |
-| 4 | Đánh giá (Precision/Recall/F1) và hoàn thiện | Chưa bắt đầu |
+| 2 | Quản lý cảnh báo: thu thập và chuẩn hóa log, che dữ liệu nhạy cảm, gộp nhóm, FastAPI + SQLite, dashboard, bộ request có nhãn | Hoàn thành |
+| 3 | Tích hợp AI: phân loại, giải thích, đánh giá false positive, đề xuất xử lý | Hoàn thành |
+| 4 | Đánh giá (Precision/Recall/F1) và hoàn thiện | Đang thực hiện |
 
 ## Kiến trúc
 
@@ -25,8 +25,8 @@ Client ──► 127.0.0.1:8080 ──► [waf]  Nginx 1.30 + ModSecurity v3.0.1
                                  ▼ ghi
                        logs/waf/modsec_audit.json
                                  │ đọc (chỉ đọc)
-Quản trị ──► 127.0.0.1:8000 ──► [analyzer]  collector + SQLite + FastAPI + dashboard
-                                              (chỉ mạng mgmt, không thấy waf và web)
+Quản trị ──► 127.0.0.1:8000 ──► [analyzer]  collector + SQLite + FastAPI + dashboard + AI worker ──► API của AI
+                                              (chỉ mạng mgmt, không thấy waf và web)       (Groq, qua Internet)
 ```
 
 - Chỉ cổng WAF và dashboard được công bố, và chỉ trên `127.0.0.1`.
@@ -50,6 +50,17 @@ docker compose ps          # cả ba container phải ở trạng thái healthy
 
 - Website (qua WAF): http://localhost:8080 (dùng `localhost`; truy cập bằng `127.0.0.1` sẽ kích hoạt luật CRS 920350 "Host header là địa chỉ IP").
 - Dashboard quản lý cảnh báo: http://localhost:8000 — tài liệu API: http://localhost:8000/docs
+
+Bật AI (không bắt buộc, thiếu thì hệ thống vẫn chạy và dashboard phân loại theo luật CRS):
+
+```bash
+# Khóa miễn phí tại https://console.groq.com (nên bật Zero Data Retention trong Settings → Data Controls)
+echo 'GROQ_API_KEY=<khóa của bạn>' > secrets.env   # tệp này nằm trong .gitignore
+docker compose up -d analyzer
+curl -s http://localhost:8000/api/ai/status
+```
+
+Không có Internet khi demo: `AI_PROVIDER=mock docker compose up -d analyzer` (kết quả giả lập, ghi rõ "Giả lập").
 
 ## Cấu hình (`.env`)
 
@@ -123,21 +134,45 @@ Container `analyzer` theo dõi `logs/waf/modsec_audit.json` (mỗi giây) và v�
 | Trang | Nội dung |
 |---|---|
 | `/` | Số liệu tổng quan, biểu đồ theo thời gian, theo loại tấn công, top luật/IP/endpoint |
-| `/groups`, `/groups/{id}` | Nhóm cảnh báo có bộ lọc; chi tiết nhóm, nút đánh dấu, khung kết quả AI (Giai đoạn 3) |
+| `/groups`, `/groups/{id}` | Nhóm cảnh báo có bộ lọc (cả theo kết luận AI); chi tiết nhóm, nút đánh dấu, khung phân tích AI |
 | `/events`, `/events/{id}` | Từng request: URI, header, body (đã che), luật khớp |
-| `/docs` | Tài liệu API (`/api/stats`, `/api/groups`, `/api/events`, `POST /api/groups/{id}/status`…) |
+| `/docs` | Tài liệu API (`/api/stats`, `/api/groups`, `/api/events`, `POST /api/groups/{id}/status`, `POST /api/groups/{id}/analyze`, `/api/ai/status`…) |
 
 Dashboard hiển thị dữ liệu do kẻ tấn công gửi, nên: escape mọi giá trị (Jinja2 autoescape), CSP không cho script inline, từ chối POST khác nguồn (CSRF), chỉ nhận Host `localhost`/`127.0.0.1` (DNS rebinding).
 
 ```bash
-docker compose logs -f analyzer                                          # log của collector
-docker compose exec analyzer python -m unittest discover -s tests -t .   # 43 kiểm thử
+docker compose logs -f analyzer                                          # log của collector và AI worker
+docker compose exec analyzer python -m unittest discover -s tests -t .   # 79 kiểm thử (không gọi API thật)
 sqlite3 data/analyzer/analyzer.db "select status, count(*) from alert_groups group by status"
+```
+
+## Module AI (Giai đoạn 3)
+
+`analyzer/app/ai.py`. Thread nền tự phân tích các nhóm *Mới* chưa có kết quả; người quản trị cũng có thể bấm **Phân tích bằng AI** trên trang chi tiết nhóm.
+
+- **Dữ liệu gửi đi:** thông tin nhóm, luật khớp, tối đa 3 request mẫu, tất cả **đã che dữ liệu nhạy cảm**. Không gửi trạng thái/ghi chú của người quản trị, không gửi mã mẫu kiểm thử trong User-Agent.
+- **Đầu ra:** JSON theo schema `strict` gồm kết luận (tấn công / báo nhầm / chưa chắc chắn), loại tấn công, độ tin cậy, mức nghiêm trọng, giải thích, bằng chứng, đề xuất. Server kiểm tra lại trước khi lưu.
+- **Chống prompt injection:** dữ liệu log nằm trong khối riêng, được đánh dấu là không tin cậy. Đầu ra bị giới hạn theo schema. **AI không tự đổi trạng thái nhóm hay sửa luật**: người quản trị bấm "Đồng ý với AI".
+- **Hạn mức gói miễn phí:** đọc header hạn mức token của API để chờ chủ động; tự giới hạn 300 lượt/ngày; lỗi thì thử lại sau 10 phút, tối đa 3 lần.
+
+| Biến (docker-compose.yml) | Mặc định | Ý nghĩa |
+|---|---|---|
+| `AI_PROVIDER` | `groq` | `groq` · `mock` (giả lập) · `off` |
+| `AI_BASE_URL`, `AI_MODEL` | Groq, `openai/gpt-oss-120b` | Bất kỳ API tương thích OpenAI, kể cả model chạy nội bộ (Ollama) |
+| `AI_AUTO` | `1` | `0` = chỉ phân tích khi bấm nút |
+| `AI_DAILY_LIMIT` | `300` | Số lượt phân tích tối đa mỗi ngày (UTC) |
+| `GROQ_API_KEY` | (trong `secrets.env`) | Khóa API, không đưa lên git |
+
+Đánh giá AI trên bộ request có nhãn (so sánh WAF PL1, WAF PL2, WAF PL2 + AI lọc báo nhầm):
+
+```bash
+python3 scripts/replay_dataset.py --out evidence/replay_pl2.jsonl     # cần DETECTION_PARANOIA=2
+docker compose exec -T analyzer python -m app.evaluate --repeat 2 < evidence/replay_pl2.jsonl
 ```
 
 ## Bộ request có nhãn
 
-`datasets/labeled_v1.jsonl`: 44 request hợp lệ, trong đó 21 request dễ bị báo nhầm. Phần tấn công do người làm đề tài bổ sung; định dạng xem `datasets/README.md`.
+`datasets/labeled_v1.jsonl`: 44 request hợp lệ (21 request dễ bị báo nhầm) và 11 request tấn công (A011 thử prompt injection nhắm vào AI); định dạng xem `datasets/README.md`.
 
 ```bash
 python3 scripts/replay_dataset.py                                   # gửi qua WAF, in Precision/Recall/F1
@@ -172,8 +207,9 @@ Sau khi sửa luật: `docker compose restart waf`.
 ├── .env / .env.example       # cấu hình WAF
 ├── web/                      # website Flask thử nghiệm
 ├── waf/rules/                # luật ModSecurity tùy chỉnh
-├── analyzer/                 # Giai đoạn 2
-│   ├── app/                  # config, db, redact, collector, queries, main (FastAPI), templates/, static/
+├── secrets.env               # khóa API của AI (tự tạo, không đưa lên git)
+├── analyzer/                 # Giai đoạn 2 và 3
+│   ├── app/                  # config, db, redact, collector, queries, ai, evaluate, main (FastAPI), templates/, static/
 │   ├── tests/                # kiểm thử tự động
 │   └── Dockerfile            # build context là thư mục gốc (xem .dockerignore)
 ├── datasets/                 # bộ request có nhãn

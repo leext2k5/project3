@@ -19,6 +19,13 @@
   <a class="card" href="/groups?status=false_positive"><div class="num">{{ stats.groups_by_status.false_positive }}</div><div class="lbl">Nhóm đánh dấu báo nhầm</div></a>
 </section>
 
+<section class="cards">
+  <a class="card danger" href="/groups?ai=attack"><div class="num">{{ stats.ai.attack }}</div><div class="lbl">AI: tấn công</div></a>
+  <a class="card" href="/groups?ai=false_positive"><div class="num">{{ stats.ai.false_positive }}</div><div class="lbl">AI: có thể là báo nhầm</div></a>
+  <a class="card warn" href="/groups?ai=uncertain"><div class="num">{{ stats.ai.uncertain }}</div><div class="lbl">AI: chưa chắc chắn</div></a>
+  <a class="card" href="/groups?ai=none"><div class="num">{{ stats.ai.none }}</div><div class="lbl">Chưa có kết quả AI</div></a>
+</section>
+
 <section class="panel">
   <h2>Cảnh báo theo {{ 'giờ' if timeline.unit == 'hour' else 'ngày' }}</h2>
   {% set pts = timeline.points %}

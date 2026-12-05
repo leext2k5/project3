@@ -37,18 +37,83 @@
   </section>
 </div>
 
-<section class="panel">
-  <h2>Phân tích AI</h2>
-  {% for a in g.ai_analysis %}
-    <div class="ai-box">
-      <p><b>{{ a.verdict or '-' }}</b> · {{ a.attack_type or '-' }} · độ tin cậy {{ a.confidence if a.confidence is not none else '-' }} · {{ a.model or '' }} · {{ a.created_at | localtime }}</p>
-      {% if a.explanation %}<p>{{ a.explanation }}</p>{% endif %}
-      {% if a.recommendation %}<p><b>Đề xuất:</b> {{ a.recommendation }}</p>{% endif %}
-      {% if a.error %}<p class="error">Lỗi: {{ a.error }}</p>{% endif %}
+<section class="panel" id="ai">
+  <div class="panel-head">
+    <h2>Phân tích AI</h2>
+    {% if ai_status.enabled %}
+      <button class="js-analyze btn-ai" data-group="{{ g.id }}">{{ 'Phân tích lại' if ai_latest else 'Phân tích bằng AI' }}</button>
+    {% endif %}
+  </div>
+  <p class="muted small">
+    {% if ai_status.enabled %}Model <code>{{ ai_status.model }}</code> · prompt {{ ai_status.prompt_version }} · hôm nay đã dùng {{ ai_status.used_today }}/{{ ai_status.daily_limit }} lượt{% if ai_status.auto %} · tự động phân tích nhóm mới{% endif %}
+    {% else %}{{ ai_status.disabled_reason }}{% endif %}
+  </p>
+  <p id="ai-msg" class="muted" role="status"></p>
+
+  {% if ai_latest %}
+    {% set a = ai_latest %}
+    <div class="ai-box verdict-border-{{ a.verdict }}">
+      <p class="ai-head">
+        <span class="badge verdict-{{ a.verdict }}">{{ a.verdict | verdict_label }}</span>
+        <b>{{ a.attack_type | attack_type_label }}</b>
+        <span class="muted">· độ tin cậy {{ a.confidence | pct }} · mức nghiêm trọng {{ a.severity | severity_label }}</span>
+        {% if a.flags and 'prompt_injection' in a.flags %}<span class="badge verdict-attack" title="Dữ liệu có câu nhắm vào hệ thống phân tích/AI">Nghi prompt injection</span>{% endif %}
+      </p>
+      {% if a.raw_verdict and a.raw_verdict != a.verdict %}
+        <p class="muted small">AI kết luận gốc: <b>{{ a.raw_verdict | verdict_label }}</b>. Chốt chặn của hệ thống không chấp nhận kết luận này (xem lý do bên dưới).</p>
+      {% endif %}
+      <p>{{ a.explanation }}</p>
+      {% if a.evidence %}
+        <p class="lbl">Bằng chứng</p>
+        <ul class="evidence">{% for x in a.evidence %}<li>{{ x }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if a.recommendation %}<p><b>Đề xuất xử lý:</b> {{ a.recommendation }}</p>{% endif %}
+      <p class="muted small">{{ a.model }} · {{ a.created_at | localtime }} · {{ a.trigger | trigger_label }} · {{ a.latency_ms }} ms{% if a.tokens %} · {{ a.tokens }} token{% endif %}</p>
+      {% if ai_suggested and ai_suggested != g.status %}
+        <div class="actions" data-group="{{ g.id }}">
+          <button class="js-status btn-agree" data-status="{{ ai_suggested }}">Đồng ý với AI: {{ ai_suggested | status_label }}</button>
+          <span class="muted small">AI chỉ đề xuất; trạng thái nhóm chỉ đổi khi bạn bấm.</span>
+        </div>
+      {% endif %}
     </div>
-  {% else %}
-    <p class="muted">Chưa có phân tích AI cho nhóm này (tích hợp ở Giai đoạn 3).</p>
-  {% endfor %}
+  {% endif %}
+
+  {% if ai_last_attempt and ai_last_attempt.error %}
+    <p class="error">Lần phân tích gần nhất ({{ ai_last_attempt.created_at | localtime }}) bị lỗi: {{ ai_last_attempt.error }}</p>
+  {% endif %}
+
+  {% if not ai_latest %}
+    <div class="ai-box baseline">
+      <p class="ai-head"><b>Phân loại theo luật CRS (không dùng AI):</b>
+        <span class="badge verdict-{{ baseline.verdict }}">{{ baseline.verdict | verdict_label }}</span>
+        {{ baseline.attack_type | attack_type_label }}</p>
+      <p class="muted">{{ baseline.explanation }}</p>
+    </div>
+  {% endif %}
+
+  {% if g.ai_analysis | length > 1 %}
+    <details>
+      <summary>Lịch sử phân tích ({{ g.ai_analysis | length }} lần)</summary>
+      <div class="table-wrap">
+      <table class="list">
+        <thead><tr><th>Thời gian</th><th>Kết luận</th><th>Loại</th><th>Độ tin cậy</th><th>Model</th><th>Cách gọi</th><th>Lỗi</th></tr></thead>
+        <tbody>
+        {% for h in g.ai_analysis %}
+          <tr>
+            <td class="nowrap">{{ h.created_at | localtime }}</td>
+            <td>{% if h.verdict %}<span class="badge verdict-{{ h.verdict }}">{{ h.verdict | verdict_label }}</span>{% else %}-{% endif %}</td>
+            <td>{{ h.attack_type | attack_type_label if h.attack_type else '-' }}</td>
+            <td>{{ h.confidence | pct }}</td>
+            <td><code>{{ h.model or '-' }}</code></td>
+            <td>{{ h.trigger | trigger_label }}</td>
+            <td class="error">{{ h.error | truncate_mid(80) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </details>
+  {% endif %}
 </section>
 
 <section class="panel">
