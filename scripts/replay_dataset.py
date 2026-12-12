@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -32,12 +33,22 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from parse_audit import DEFAULT_LOG, normalize  # noqa: E402
+from waf_metrics import fmt, metrics  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATASET = ROOT / "datasets" / "labeled_v1.jsonl"
 MARKER = "dataset-replay/1.0"
 CASE_RE = re.compile(re.escape(MARKER) + r" case=(\S+)")
-THRESHOLD = 5
+
+
+def report_threshold() -> int:
+    configured = os.environ.get("ANOMALY_INBOUND")
+    env_file = ROOT / ".env"
+    if configured is None and env_file.is_file():
+        match = re.search(r"(?m)^\s*ANOMALY_INBOUND\s*=\s*['\"]?(\d+)", env_file.read_text(encoding="utf-8-sig"))
+        if match:
+            configured = match[1]
+    return int(configured or "5")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -102,21 +113,6 @@ def pl_score(rules: list[dict], level: int) -> int:
     return sum(r["score"] for r in rules if (r["paranoia_level"] or 1) <= level)
 
 
-def metrics(results: list[dict], key: str) -> dict:
-    tp = sum(r["label"] == "attack" and r[key] for r in results)
-    fp = sum(r["label"] == "benign" and r[key] for r in results)
-    fn = sum(r["label"] == "attack" and not r[key] for r in results)
-    tn = sum(r["label"] == "benign" and not r[key] for r in results)
-    p = tp / (tp + fp) if tp + fp else None
-    rc = tp / (tp + fn) if tp + fn else None
-    f1 = 2 * p * rc / (p + rc) if p and rc else None
-    return {"tp": tp, "fp": fp, "fn": fn, "tn": tn, "precision": p, "recall": rc, "f1": f1}
-
-
-def fmt(x: float | None) -> str:
-    return "-" if x is None else f"{x:.3f}"
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description="Phát lại bộ request có nhãn qua WAF")
     ap.add_argument("dataset", nargs="?", type=Path, default=DEFAULT_DATASET)
@@ -125,6 +121,7 @@ def main() -> int:
     ap.add_argument("--only", choices=["benign", "attack"])
     ap.add_argument("--out", type=Path, help="ghi kết quả từng mẫu ra tệp JSONL")
     args = ap.parse_args()
+    threshold = report_threshold()
 
     cases = load(args.dataset, args.only)
     base = args.base_url.rstrip("/")
@@ -142,7 +139,9 @@ def main() -> int:
         r = {
             "id": c["id"], "label": c["label"], "attack_type": c.get("attack_type"),
             "fp_prone": c.get("fp_prone", False), "description": c.get("description", ""),
-            "status": status, "blocked": status == 403,
+            "status": status,
+            "blocked": e["blocked"] if e else (False if isinstance(status, int) and status != 403 else None),
+            "inbound_threshold": threshold,
             "event_id": e["id"] if e else None,  # để analyzer/app/evaluate.py tìm sự kiện trong CSDL
             "rules": [{"id": x["id"], "pl": x["paranoia_level"], "score": x["score"],
                        "category": x["category"], "variable": x["variable"]} for x in rules],
@@ -153,10 +152,10 @@ def main() -> int:
             # mà audit log không ghi đủ message, nên score_pln là cận dưới.
             "waf_score": e["waf_total_score"] if e else None,
         }
-        r["block_pl1"] = r["score_pl1"] >= THRESHOLD
-        r["block_pl2"] = r["score_pl2"] >= THRESHOLD
+        r["block_pl1"] = r["score_pl1"] >= threshold
+        r["block_pl2"] = r["score_pl2"] >= threshold
         results.append(r)
-        mark = "CHẶN" if r["blocked"] else ("KHỚP" if rules else "qua ")
+        mark = "CHƯA RÕ" if r["blocked"] is None else "CHẶN" if r["blocked"] else "KHỚP" if rules else "qua"
         rule_txt = ", ".join(f"{x['id']}(PL{x['pl'] or '?'})" for x in r["rules"]) or "-"
         print(f"  [{mark}] {c['id']} {c['label']:<6} {status!s:<4} WAF={r['waf_score'] if r['waf_score'] is not None else '-':<3} PL1={r['score_pl1']:<3} "
               f"PL2={r['score_pl2']:<3} {rule_txt}  · {r['description'][:50]}")
@@ -171,12 +170,12 @@ def main() -> int:
     n_attack = sum(r["label"] == "attack" for r in results)
     n_benign = len(results) - n_attack
     print(f"\n=== KẾT QUẢ ({n_attack} tấn công, {n_benign} hợp lệ; lớp dương = tấn công) ===")
-    print(f"{'Dự đoán':<34} {'TP':>4} {'FP':>4} {'FN':>4} {'TN':>4} {'Precision':>10} {'Recall':>8} {'F1':>7}")
-    for key, label in [("blocked", "WAF thực tế chặn (403)"), ("block_pl1", "PL1: điểm >= 5"),
-                       ("block_pl2", "PL2: điểm >= 5"), ("detected", "Có luật khớp (ở PL đang ghi log)")]:
+    print(f"{'Dự đoán':<34} {'TP':>4} {'FP':>4} {'FN':>4} {'TN':>4} {'Precision':>10} {'Recall':>8} {'F1':>7} {'Loại':>5}")
+    for key, label in [("blocked", "WAF thực tế chặn (audit log)"), ("block_pl1", f"PL1: điểm >= {threshold}"),
+                       ("block_pl2", f"PL2: điểm >= {threshold}"), ("detected", "Có luật khớp (ở PL đang ghi log)")]:
         m = metrics(results, key)
         print(f"{label:<34} {m['tp']:>4} {m['fp']:>4} {m['fn']:>4} {m['tn']:>4} "
-              f"{fmt(m['precision']):>10} {fmt(m['recall']):>8} {fmt(m['f1']):>7}")
+              f"{fmt(m['precision']):>10} {fmt(m['recall']):>8} {fmt(m['f1']):>7} {m['excluded']:>5}")
     fp_rules = sorted({x["id"] for r in results if r["label"] == "benign" for x in r["rules"]})
     print(f"Luật khớp trên request hợp lệ: {', '.join(fp_rules) if fp_rules else 'không có'}")
     if not n_attack:

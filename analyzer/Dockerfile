@@ -8,7 +8,7 @@ WORKDIR /srv/analyzer
 COPY analyzer/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY scripts/parse_audit.py .
+COPY scripts/parse_audit.py scripts/waf_metrics.py .
 COPY analyzer/app/ app/
 COPY analyzer/tests/ tests/
 

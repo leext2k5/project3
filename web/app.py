@@ -9,11 +9,14 @@ Chỉ chạy trong mạng nội bộ Docker phía sau WAF, KHÔNG triển khai r
 
 import logging
 import os
+import secrets
 import sqlite3
 import time
+from contextlib import closing
 from pathlib import Path
+from uuid import uuid4
 
-from flask import Flask, g, jsonify, redirect, render_template, request, url_for
+from flask import Flask, flash, g, jsonify, redirect, render_template, request, url_for
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 DB_PATH = os.environ.get("DB_PATH", "/tmp/lab.db")
@@ -21,6 +24,7 @@ UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "/tmp/uploads"))
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # 2 MB
+app.secret_key = os.environ.get("WEB_SECRET_KEY") or secrets.token_hex(32)
 # WAF (Nginx) đứng trước Flask: lấy IP thật của client từ X-Forwarded-For
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
 
@@ -48,23 +52,22 @@ SEED_PRODUCTS = [
 
 
 def init_db() -> None:
-    conn = sqlite3.connect(DB_PATH)
-    conn.executescript(
-        """
-        DROP TABLE IF EXISTS users;
-        DROP TABLE IF EXISTS products;
-        DROP TABLE IF EXISTS feedback;
-        CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, password TEXT, role TEXT);
-        CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, description TEXT,
-                               price INTEGER, category TEXT);
-        CREATE TABLE feedback (id INTEGER PRIMARY KEY, name TEXT, email TEXT, content TEXT,
-                               content_type TEXT, attachment TEXT, created_at TEXT);
-        """
-    )
-    conn.executemany("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", SEED_USERS)
-    conn.executemany("INSERT INTO products VALUES (?, ?, ?, ?, ?)", SEED_PRODUCTS)
-    conn.commit()
-    conn.close()
+    Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(DB_PATH)) as conn, conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT, password TEXT, role TEXT);
+            CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, description TEXT,
+                                                   price INTEGER, category TEXT);
+            CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY, name TEXT, email TEXT, content TEXT,
+                                                   content_type TEXT, attachment TEXT, created_at TEXT);
+            """
+        )
+        conn.execute("BEGIN IMMEDIATE")
+        if not conn.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+            conn.executemany("INSERT INTO users (username, password, role) VALUES (?, ?, ?)", SEED_USERS)
+        if not conn.execute("SELECT 1 FROM products LIMIT 1").fetchone():
+            conn.executemany("INSERT INTO products VALUES (?, ?, ?, ?, ?)", SEED_PRODUCTS)
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -189,35 +192,38 @@ def save_feedback(name, email, content, content_type, attachment=None):
 
 @app.route("/feedback", methods=["GET", "POST"])
 def feedback():
-    message = None
+    error = None
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip()
         content = request.form.get("content", "").strip()
-        attachment = None
-        f = request.files.get("attachment")
-        if f and f.filename:
-            # Không dùng tên file của người dùng để ghi đĩa (tránh path traversal ở ứng dụng)
-            attachment = f.filename
-            f.save(UPLOAD_DIR / f"upload_{int(time.time() * 1000)}.bin")
         if not content:
-            message = "Nội dung không được để trống."
+            error = "Nội dung không được để trống."
         else:
-            save_feedback(name, email, content, request.mimetype, attachment)
-            return redirect(url_for("feedback", sent=1))
-    if request.args.get("sent"):
-        message = "Đã gửi góp ý. Cảm ơn bạn!"
+            f = request.files.get("attachment")
+            attachment = f.filename if f else None
+            destination = UPLOAD_DIR / f"upload_{uuid4().hex}.bin" if attachment else None
+            try:
+                if destination is not None:
+                    f.save(destination)
+                save_feedback(name, email, content, request.mimetype, attachment)
+            except (OSError, sqlite3.Error):
+                if destination is not None:
+                    destination.unlink(missing_ok=True)
+                raise
+            flash("Đã gửi góp ý. Cảm ơn bạn!", "ok")
+            return redirect(url_for("feedback"))
     items = get_db().execute("SELECT * FROM feedback ORDER BY id DESC LIMIT 20").fetchall()
     # Nội dung góp ý được escape bình thường khi hiển thị (Jinja2 autoescape)
-    return render_template("feedback.html", items=items, message=message)
+    return render_template("feedback.html", items=items, error=error), 400 if error else 200
 
 
 @app.route("/api/feedback", methods=["POST"])
 def api_feedback():
     data = request.get_json(silent=True)
-    if not isinstance(data, dict) or not data.get("content"):
+    if not isinstance(data, dict) or not isinstance(data.get("content"), str) or not data["content"].strip():
         return jsonify(error="Body phải là JSON có trường 'content'"), 400
-    save_feedback(str(data.get("name", "")), str(data.get("email", "")), str(data["content"]),
+    save_feedback(str(data.get("name", "")), str(data.get("email", "")), data["content"].strip(),
                   request.mimetype)
     return jsonify(status="saved", received=data), 201
 

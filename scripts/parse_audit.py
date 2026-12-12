@@ -100,10 +100,11 @@ def normalize(record: dict) -> dict:
     resp = tx.get("response", {}) or {}
     headers = req.get("headers", {}) or {}
 
-    rules, total_score = [], None
+    rules, total_score, blocking_rule = [], None, False
     for m in tx.get("messages", []) or []:
         d = m.get("details", {}) or {}
         rid = str(d.get("ruleId", ""))
+        blocking_rule |= rid in {"949110", "959100"}
         if rid in META_RULES:
             found = TOTAL_SCORE_RE.search(m.get("message", "") + " " + d.get("data", ""))
             if found:
@@ -144,7 +145,9 @@ def normalize(record: dict) -> dict:
         "request_body": req.get("body", ""),
         "status": status,
         "engine": engine,
-        "blocked": bool(tx.get("is_interrupted")) or status == 403,
+        "blocked": tx.get("is_interrupted") is True or (
+            "is_interrupted" not in tx and status == 403 and engine == "Enabled" and blocking_rule
+        ),
         "anomaly_score": anomaly_score,
         # Điểm do ModSecurity ghi ở 949110 (theo blocking PL); None nếu không đạt ngưỡng
         "waf_total_score": total_score,

@@ -21,13 +21,13 @@ import logging
 import re
 import threading
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 from pathlib import Path
 from typing import Literal
 from urllib.parse import unquote_plus, urlencode, urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import Environment, FileSystemLoader
@@ -37,7 +37,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import config, queries
 from .ai import SUGGESTED_STATUS, AIBusy, AIService, AIUnavailable, AIWorker, build_payload, rule_based
 from .collector import Collector
-from .db import GROUP_STATUSES, connect, init_db
+from .db import GROUP_STATUSES, connect
+from .notifications import NotificationService
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 BASE = Path(__file__).resolve().parent
@@ -67,17 +68,26 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' 
 async def lifespan(app: FastAPI):
     collector = Collector(config.DB_PATH, config.LOG_PATH)  # tạo/nâng cấp CSDL trước khi AI worker chạy
     ai = getattr(app.state, "ai_override", None) or AIService()
+    notifications = NotificationService(config.DB_PATH)
+    notifications.initialize(collector.conn)
     stop = threading.Event()
     threads = [threading.Thread(target=collector.run_forever, args=(stop,), name="collector", daemon=True),
                threading.Thread(target=AIWorker(ai, config.DB_PATH).run_forever, args=(stop,), name="ai",
                                 daemon=True)]
+    if notifications.email_id or notifications.vapid_key:
+        threads.append(threading.Thread(target=notifications.run_forever, args=(stop,), name="notifications",
+                                        daemon=True))
+    app.state.collector, app.state.ai, app.state.notifications = collector, ai, notifications
     for t in threads:
         t.start()
-    app.state.collector, app.state.ai = collector, ai
-    yield
-    stop.set()
-    for t in threads:
-        t.join(timeout=5)
+    try:
+        yield
+    finally:
+        stop.set()
+        for t in threads:
+            t.join(timeout=5)
+        if not threads[0].is_alive():
+            collector.conn.close()
 
 
 app = FastAPI(title="AI-WAF Analyzer", version="0.3.0", lifespan=lifespan,
@@ -112,10 +122,8 @@ def get_conn():
 
 # --------------------------------------------------------------------------- template
 def localtime(iso: str | None, with_date: bool = True) -> str:
-    if not iso:
-        return "-"
-    dt = datetime.fromisoformat(iso).astimezone(timezone(timedelta(hours=config.DISPLAY_UTC_OFFSET)))
-    return dt.strftime("%d/%m/%Y %H:%M:%S" if with_date else "%H:%M:%S")
+    dt = queries.display_time(iso, timezone(timedelta(hours=config.DISPLAY_UTC_OFFSET)))
+    return dt.strftime("%d/%m/%Y %H:%M:%S" if with_date else "%H:%M:%S") if dt else "-"
 
 
 env = Environment(loader=FileSystemLoader(BASE / "templates"), autoescape=True)
@@ -142,8 +150,8 @@ def page(request: Request, name: str, conn, **ctx) -> HTMLResponse:
         params.update({k: v for k, v in changes.items() if v is not None})
         return "?" + urlencode({k: v for k, v in params.items() if v not in ("", None)})
 
-    ctx.update(url_with=url_with, latest=queries.latest(conn),
-               collector=getattr(request.app.state, "collector", None))
+    collector = getattr(request.app.state, "collector", None)
+    ctx.update(url_with=url_with, latest=queries.latest(conn), collector=collector.status() if collector else None)
     return templates.TemplateResponse(request, name, ctx)
 
 
@@ -181,7 +189,7 @@ def page_number(params) -> int:
         return 1
 
 
-GROUP_KEYS = ("status", "ip", "path", "rule", "category", "blocked", "ai", "range")
+GROUP_KEYS = ("status", "ip", "path", "rule", "category", "blocked", "ai", "alerts_only", "range")
 EVENT_KEYS = ("ip", "path", "method", "rule", "category", "blocked", "alerts_only", "q", "range")
 
 
@@ -191,16 +199,59 @@ class StatusUpdate(BaseModel):
     note: str | None = Field(default=None, max_length=1000)
 
 
+class PushEndpoint(BaseModel):
+    endpoint: str = Field(min_length=1, max_length=2048)
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(min_length=1, max_length=128)
+    auth: str = Field(min_length=1, max_length=64)
+
+
+class PushSubscription(PushEndpoint):
+    keys: PushKeys
+
+
+@app.post("/api/notifications/subscribe", status_code=204, tags=["thông báo"])
+def notification_subscribe(request: Request, body: PushSubscription, conn=Depends(get_conn)):
+    service = request.app.state.notifications
+    if not service.vapid_key:
+        raise HTTPException(503, "Web Push chưa được cấu hình")
+    subscription = {"endpoint": body.endpoint, "keys": {"p256dh": body.keys.p256dh, "auth": body.keys.auth}}
+    try:
+        service.add_subscription(conn, subscription)
+    except ValueError:
+        raise HTTPException(400, "Đăng ký Web Push không hợp lệ hoặc đã đạt giới hạn") from None
+
+
+@app.post("/api/notifications/unsubscribe", status_code=204, tags=["thông báo"])
+def notification_unsubscribe(request: Request, body: PushEndpoint, conn=Depends(get_conn)):
+    try:
+        request.app.state.notifications.remove_subscription(conn, body.endpoint)
+    except ValueError:
+        raise HTTPException(400, "Địa chỉ Web Push không hợp lệ") from None
+
+
+@app.get("/notification-worker.js", include_in_schema=False)
+def notification_worker():
+    return FileResponse(BASE / "static" / "notification-worker.js", media_type="application/javascript",
+                        headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/api/health", tags=["hệ thống"])
 def api_health(request: Request, conn=Depends(get_conn)):
     collector = getattr(request.app.state, "collector", None)
-    return {"status": "ok", "log_path": str(config.LOG_PATH),
-            "collector": collector.stats if collector else None, "latest": queries.latest(conn)}
+    stats = collector.status() if collector else None
+    source = stats["source"] if stats else "error"
+    status = {"ready": "ok", "waiting": "waiting_for_log"}.get(source, "degraded")
+    return JSONResponse({"status": status, "log_path": str(config.LOG_PATH), "collector": stats,
+                         "latest": queries.latest(conn)}, status_code=503 if status == "degraded" else 200)
 
 
 @app.get("/api/latest", tags=["hệ thống"])
-def api_latest(conn=Depends(get_conn)):
-    return queries.latest(conn)
+def api_latest(request: Request, conn=Depends(get_conn)):
+    collector = getattr(request.app.state, "collector", None)
+    return {**queries.latest(conn), "collector": collector.status() if collector else None}
 
 
 @app.get("/api/stats", tags=["thống kê"])
@@ -271,6 +322,11 @@ def api_event(eid: str, conn=Depends(get_conn)):
 
 
 # --------------------------------------------------------------------------- dashboard
+@app.get("/notifications", response_class=HTMLResponse, include_in_schema=False)
+def notifications_page(request: Request, conn=Depends(get_conn)):
+    return page(request, "notifications.html", conn, notifications=request.app.state.notifications.status(conn))
+
+
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def overview(request: Request, conn=Depends(get_conn)):
     range_key = request.query_params.get("range", "all")

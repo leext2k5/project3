@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Thông báo · AI-WAF Analyzer{% endblock %}
+{% block scripts %}<script src="/static/notifications.js" defer></script>{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Thông báo</h1></div>
+<section class="panel">
+  <h2>Email</h2>
+  {% if notifications.email_retrying %}
+    <p class="error" role="status">Gửi email gặp lỗi. Analyzer sẽ thử lại.</p>
+  {% elif notifications.email_enabled %}
+    <p>Email đã được cấu hình để báo nhóm cảnh báo mới.</p>
+  {% else %}
+    <p>Chưa cấu hình SMTP.</p>
+  {% endif %}
+</section>
+<section class="panel" id="push-settings" data-public-key="{{ notifications.push_public_key or '' }}">
+  <h2>Web Push</h2>
+  <p id="push-status" role="status">{{ 'Đang kiểm tra trình duyệt…' if notifications.push_public_key else 'Chưa cấu hình khóa VAPID.' }}</p>
+  <div class="actions">
+    <button type="button" id="push-enable" hidden>Bật thông báo trên trình duyệt này</button>
+    <button type="button" id="push-disable" class="btn-reset" hidden>Tắt thông báo trên trình duyệt này</button>
+  </div>
+</section>
+{% endblock %}

@@ -6,8 +6,9 @@
   <title>{% block title %}AI-WAF Analyzer{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
+  {% block scripts %}{% endblock %}
 </head>
-<body data-latest-count="{{ latest.count }}">
+<body data-revision="{{ latest.revision }}">
 <header class="topbar">
   <div class="wrap topbar-inner">
     <a class="brand" href="/">AI-WAF <span>Analyzer</span></a>
@@ -16,20 +17,24 @@
       <a href="/" class="{{ 'active' if path == '/' }}">Tổng quan</a>
       <a href="/groups" class="{{ 'active' if path.startswith('/groups') }}">Nhóm cảnh báo</a>
       <a href="/events" class="{{ 'active' if path.startswith('/events') }}">Sự kiện</a>
+      <a href="/notifications" class="{{ 'active' if path == '/notifications' }}">Thông báo</a>
       <a href="/docs">API</a>
     </nav>
-    <label class="autorefresh" title="Tự tải lại trang khi có sự kiện mới">
+    <label class="autorefresh" title="Tự cập nhật khi dữ liệu dashboard thay đổi">
       <input type="checkbox" id="autorefresh"> Tự làm mới
     </label>
   </div>
 </header>
 <main class="wrap">
+  <p id="collector-warning" class="notice" role="status"{% if not collector or collector.source == 'ready' %} hidden{% endif %}>
+    {% if collector and collector.source != 'ready' %}{{ collector.source_error or 'Đang chờ tệp audit log từ WAF.' }}{% endif %}
+  </p>
   {% block content %}{% endblock %}
 </main>
 <footer class="wrap footer">
   {{ latest.count }} sự kiện trong CSDL · lần nhận gần nhất {{ latest.ingested_at | localtime }}
-  {% if collector %} · collector: {{ collector.stats.ingested }} sự kiện mới từ khi khởi động
-    {%- if collector.stats.bad_lines %}, {{ collector.stats.bad_lines }} dòng lỗi{% endif %}{% endif %}
+  {% if collector %} · collector: {{ collector.ingested }} sự kiện mới từ khi khởi động
+    {%- if collector.bad_lines %}, {{ collector.bad_lines }} dòng lỗi{% endif %}{% endif %}
   · giờ hiển thị {{ tz_label }}
 </footer>
 </body>

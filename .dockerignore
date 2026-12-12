@@ -3,4 +3,5 @@
 *
 !analyzer/
 !scripts/parse_audit.py
+!scripts/waf_metrics.py
 **/__pycache__

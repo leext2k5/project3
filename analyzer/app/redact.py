@@ -155,12 +155,13 @@ class Redactor:
         return json.dumps(self._json_value(doc), ensure_ascii=False)
 
     def _json_value(self, node, key: str = ""):
+        if key and is_sensitive_name(key) and node not in (None, ""):
+            value = json.dumps(node, ensure_ascii=False) if isinstance(node, (dict, list)) else str(node)
+            return self._mask(value)
         if isinstance(node, dict):
             return {k: self._json_value(v, k) for k, v in node.items()}
         if isinstance(node, list):
-            return [self._json_value(v, key) for v in node]
-        if key and is_sensitive_name(key) and node not in (None, ""):
-            return self._mask(str(node))
+            return [self._json_value(v) for v in node]
         return node
 
     def _multipart_part(self, m: re.Match) -> str:

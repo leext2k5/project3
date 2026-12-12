@@ -83,6 +83,12 @@ class RedactorTest(unittest.TestCase):
         self.assertNotIn("Hoa@2026", out)
         self.assertIn("[REDACTED:8]", out)
 
+    def test_nested_sensitive_value_is_masked_as_a_whole(self):
+        body = json.dumps({"credentials": {"value": "sample value"}, "items": [{"name": "public"}]})
+        redacted = json.loads(self.r.body(body, "application/json"))
+        self.assertTrue(redacted["credentials"].startswith("[REDACTED:"))
+        self.assertEqual(redacted["items"], [{"name": "public"}])
+
     def test_unknown_content_type_text_fallback(self):
         out = self.r.body("user=an password=hunter2 note=ok", "text/plain")
         self.assertNotIn("hunter2", out)

@@ -18,6 +18,7 @@ GROUP_GAP = timedelta(minutes=int(os.environ.get("ANALYZER_GROUP_GAP_MINUTES", "
 
 # Dashboard hiển thị giờ theo múi giờ này (Việt Nam: +7); CSDL luôn lưu UTC
 DISPLAY_UTC_OFFSET = int(os.environ.get("ANALYZER_DISPLAY_UTC_OFFSET", "7"))
+ANOMALY_INBOUND = int(os.environ.get("ANOMALY_INBOUND", "5"))
 
 # --------------------------------------------------------------------------- AI (Giai đoạn 3)
 # groq: gọi API tương thích OpenAI (mặc định Groq) | mock: kết quả giả lập, không gọi mạng

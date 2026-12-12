@@ -11,7 +11,7 @@ COPY app.py .
 COPY templates/ templates/
 
 # Chạy bằng user không đặc quyền
-RUN useradd --system --uid 10001 appuser
+RUN useradd --system --uid 10001 appuser && mkdir -p /data && chown appuser /data
 USER appuser
 
 EXPOSE 5000

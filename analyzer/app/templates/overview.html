@@ -15,7 +15,7 @@
   <div class="card"><div class="num">{{ stats.events }}</div><div class="lbl">Sự kiện WAF ghi nhận</div></div>
   <div class="card"><div class="num">{{ stats.alerts }}</div><div class="lbl">Có luật khớp (cảnh báo)</div></div>
   <div class="card danger"><div class="num">{{ stats.blocked }}</div><div class="lbl">Bị chặn</div></div>
-  <a class="card warn" href="/groups?status=new"><div class="num">{{ stats.groups_by_status.new }}</div><div class="lbl">Nhóm mới cần xử lý</div></a>
+  <a class="card warn" href="/groups?status=new&amp;alerts_only=1&amp;range={{ range_key }}"><div class="num">{{ stats.alert_groups_by_status.new }}</div><div class="lbl">Nhóm mới cần xử lý</div></a>
   <a class="card" href="/groups?status=false_positive"><div class="num">{{ stats.groups_by_status.false_positive }}</div><div class="lbl">Nhóm đánh dấu báo nhầm</div></a>
 </section>
 

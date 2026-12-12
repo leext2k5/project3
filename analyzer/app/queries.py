@@ -11,10 +11,10 @@ import sqlite3
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from .collector import utcnow
 from .db import GROUP_STATUSES
 
 RANGES = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30), "all": None}
+ALERT_GROUP = "(g.rule_ids != '' OR g.blocked_count > 0)"
 
 
 def since_for(range_key: str | None) -> str | None:
@@ -61,10 +61,13 @@ def stats(conn: sqlite3.Connection, since: str | None = None) -> dict:
     top_paths = [dict(r) for r in q(
         f"SELECT path, count(*) AS n, sum(blocked) AS blocked FROM events {alert_where} "
         "GROUP BY path ORDER BY n DESC LIMIT 10", args)]
-    g_where, g_args = ("WHERE last_seen >= ?", [since]) if since else ("", [])
+    g_where, g_args = ("WHERE g.last_seen >= ?", [since]) if since else ("", [])
     by_status = {s: 0 for s in GROUP_STATUSES}
-    for r in q(f"SELECT status, count(*) AS n FROM alert_groups {g_where} GROUP BY status", g_args):
+    alerts_by_status = by_status.copy()
+    for r in q(f"SELECT g.status, count(*) AS n, sum({ALERT_GROUP}) AS alerts "
+               f"FROM alert_groups g {g_where} GROUP BY g.status", g_args):
         by_status[r["status"]] = r["n"]
+        alerts_by_status[r["status"]] = r["alerts"]
     return {
         "since": since,
         "events": total,
@@ -72,6 +75,7 @@ def stats(conn: sqlite3.Connection, since: str | None = None) -> dict:
         "blocked": blocked,
         "groups": sum(by_status.values()),
         "groups_by_status": by_status,
+        "alert_groups_by_status": alerts_by_status,
         "by_category": by_cat.most_common(),
         "top_rules": top_rules,
         "top_ips": top_ips,
@@ -82,9 +86,24 @@ def stats(conn: sqlite3.Connection, since: str | None = None) -> dict:
 
 
 def latest(conn: sqlite3.Connection) -> dict:
-    """Dùng cho dashboard tự làm mới: chỉ tải lại trang khi có sự kiện mới."""
-    r = conn.execute("SELECT count(*) AS n, max(ingested_at) AS at FROM events").fetchone()
-    return {"count": r["n"], "ingested_at": r["at"]}
+    """Version của dữ liệu dashboard, gồm cả thay đổi bên ngoài bộ thu log."""
+    r = conn.execute(
+        "SELECT count(*) AS n, max(ingested_at) AS at, "
+        "(SELECT coalesce(max(id), 0) FROM ai_analysis) AS analysis_id, "
+        "(SELECT max(status_updated_at) FROM alert_groups) AS status_at FROM events"
+    ).fetchone()
+    return {"count": r["n"], "ingested_at": r["at"],
+            "revision": f"{r['n']}|{r['at'] or ''}|{r['analysis_id']}|{r['status_at'] or ''}"}
+
+
+def display_time(iso: str | None, tz: timezone) -> datetime | None:
+    if not iso:
+        return None
+    try:
+        value = datetime.fromisoformat(iso)
+    except ValueError:
+        return None
+    return value.astimezone(tz) if value.utcoffset() is not None else None
 
 
 def timeline(conn: sqlite3.Connection, since: str | None, utc_offset: int) -> dict:
@@ -96,8 +115,8 @@ def timeline(conn: sqlite3.Connection, since: str | None, utc_offset: int) -> di
     ).fetchall()
     tz = timezone(timedelta(hours=utc_offset))
     now = datetime.now(tz)
-    start = datetime.fromisoformat(since).astimezone(tz) if since else (
-        datetime.fromisoformat(rows[0]["time"]).astimezone(tz) if rows else now)
+    dated = [(when, row) for row in rows if (when := display_time(row["time"], tz)) is not None]
+    start = display_time(since, tz) or (dated[0][0] if dated else now)
     hourly = now - start <= timedelta(hours=48)
     step = timedelta(hours=1) if hourly else timedelta(days=1)
     fmt = "%d/%m %Hh" if hourly else "%d/%m"
@@ -108,8 +127,8 @@ def timeline(conn: sqlite3.Connection, since: str | None, utc_offset: int) -> di
     while t <= now:
         buckets[t] = [0, 0]
         t += step
-    for r in rows:
-        k = trunc(datetime.fromisoformat(r["time"]).astimezone(tz))
+    for when, r in dated:
+        k = trunc(when)
         b = buckets.setdefault(k, [0, 0])
         b[0] += r["alert"]
         b[1] += r["blocked"]
@@ -135,6 +154,8 @@ def _group_filters(f: dict) -> tuple[str, list]:
         cond.append("g.last_seen >= ?"); args.append(f["since"])
     if f.get("blocked") in ("1", "0"):
         cond.append("g.blocked_count > 0" if f["blocked"] == "1" else "g.blocked_count = 0")
+    if f.get("alerts_only") == "1":
+        cond.append(ALERT_GROUP)
     if f.get("ai") == "none":
         cond.append(f"{AI_VERDICT_SQL} IS NULL")
     elif f.get("ai"):
@@ -198,7 +219,7 @@ def set_group_status(conn: sqlite3.Connection, gid: int, status: str, note: str 
         raise ValueError(f"Trạng thái không hợp lệ: {status}")
     cur = conn.execute(
         "UPDATE alert_groups SET status = ?, note = ?, status_updated_at = ? WHERE id = ?",
-        (status, (note or "").strip()[:1000] or None, utcnow(), gid),
+        (status, (note or "").strip()[:1000] or None, datetime.now(timezone.utc).isoformat(), gid),
     )
     conn.commit()
     if cur.rowcount == 0:

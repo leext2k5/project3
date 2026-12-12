@@ -61,6 +61,23 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(h["latest"]["count"], 2)
         self.assertEqual(h["collector"]["bad_lines"], 0)
 
+    def test_dashboard_revision_changes_when_status_changes(self):
+        gid = self.group_id("920350")
+        first = self.client.get("/api/latest").json()
+        try:
+            self.client.post(f"/api/groups/{gid}/status", json={"status": "confirmed"}).raise_for_status()
+            second = self.client.get("/api/latest").json()
+            self.assertEqual(first["count"], second["count"])
+            self.assertNotEqual(first["revision"], second["revision"])
+        finally:
+            self.client.post(f"/api/groups/{gid}/status", json={"status": "new"})
+
+    def test_notifications_page_loads_without_external_configuration(self):
+        response = self.client.get("/notifications")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Web Push", response.text)
+        self.assertEqual(self.client.get("/notification-worker.js").status_code, 200)
+
     def test_stats_and_lists(self):
         s = self.client.get("/api/stats").json()
         self.assertEqual((s["events"], s["alerts"]), (2, 2))

@@ -46,6 +46,10 @@ def build_event(record: dict, raw_line: bytes) -> tuple[dict, list[dict]]:
     req = tx.get("request", {}) or {}
     headers = req.get("headers", {}) or {}
 
+    event_time = _parse_time(e["time"])
+    if event_time.utcoffset() is None:
+        raise ValueError("Thiếu múi giờ trong thời điểm của audit log")
+
     r = Redactor()
     uri = r.uri(e["uri"]) or ""
     red_headers = {k: v[:MAX_HEADER_VALUE] for k, v in r.headers(headers).items()}
@@ -66,7 +70,7 @@ def build_event(record: dict, raw_line: bytes) -> tuple[dict, list[dict]]:
     event_id = e["id"] or "sha256:" + hashlib.sha256(raw_line).hexdigest()[:32]
     event = {
         "id": str(event_id),
-        "time": e["time"],
+        "time": event_time.astimezone(timezone.utc).isoformat(),
         "client_ip": e["client_ip"],
         "method": e["method"],
         "uri": uri[:MAX_URI],
@@ -133,7 +137,7 @@ def ingest_line(conn: sqlite3.Connection, raw_line: bytes, gap: timedelta = conf
     event["ingested_at"] = utcnow()
     cols = ", ".join(event)
     cur = conn.execute(
-        f"INSERT OR IGNORE INTO events ({cols}) VALUES ({', '.join('?' * len(event))})",
+        f"INSERT INTO events ({cols}) VALUES ({', '.join('?' * len(event))}) ON CONFLICT(id) DO NOTHING",
         tuple(event.values()),
     )
     if cur.rowcount == 0:
@@ -158,7 +162,16 @@ class Collector:
         init_db(self.conn)
         # Trạng thái để /api/health hiển thị
         self.stats = {"started_at": utcnow(), "last_poll": None, "ingested": 0,
-                      "bad_lines": 0, "resets": 0, "last_error": None}
+                      "bad_lines": 0, "resets": 0, "last_error": None,
+                      "source": "waiting", "source_error": None}
+        self._last_poll = time.monotonic()
+        self._seen_log = bool(self._state().get("inode"))
+
+    def status(self) -> dict:
+        stats = self.stats.copy()
+        if time.monotonic() - self._last_poll > max(10, 3 * config.POLL_INTERVAL):
+            stats.update(source="error", source_error="Bộ thu log đã ngừng cập nhật")
+        return stats
 
     def _state(self) -> dict:
         return dict(self.conn.execute("SELECT key, value FROM collector_state").fetchall())
@@ -180,9 +193,14 @@ class Collector:
     def poll_once(self) -> int:
         """Đọc phần log mới, trả số sự kiện mới được thêm."""
         self.stats["last_poll"] = utcnow()
+        self._last_poll = time.monotonic()
         try:
             fh = open(self.log_path, "rb")
         except FileNotFoundError:
+            if self._seen_log:
+                self.stats.update(source="error", source_error="Không tìm thấy audit log đã theo dõi")
+            else:
+                self.stats.update(source="waiting", source_error=None)
             return 0
         with fh:
             st = os.fstat(fh.fileno())
@@ -191,32 +209,41 @@ class Collector:
             offset = int(state.get("offset", 0))
             same_file = (state.get("inode") == str(st.st_ino) and st.st_size >= offset
                          and (not state.get("head") or state.get("head") == head))
+            reset = not same_file and bool(state.get("inode"))
             if not same_file:
                 # Tệp mới, bị cắt ngắn (clear-logs) hoặc bị thay thế: đọc lại từ đầu.
                 # Dòng nào đã có trong CSDL sẽ bị bỏ qua nhờ unique_id.
-                if state.get("inode"):
-                    self.stats["resets"] += 1
-                    log.info("Log bị cắt ngắn hoặc thay thế, đọc lại từ đầu")
                 offset = 0
-            if st.st_size == offset:
-                if not same_file:
-                    self._save_state(offset, st.st_ino, head)
-                    self.conn.commit()
-                return 0
             fh.seek(offset)
             chunk = fh.read(st.st_size - offset)
 
-        new = 0
+        new = bad = 0
+        last_error = None
         # Chỉ xử lý dòng đã kết thúc bằng \n; dòng dở dang (WAF đang ghi) để lần sau
         end = chunk.rfind(b"\n") + 1
-        for line in chunk[:end].splitlines():
-            try:
-                new += ingest_line(self.conn, line, self.gap)
-            except (ValueError, KeyError, TypeError, AttributeError) as exc:
-                self.stats["bad_lines"] += 1
-                self.stats["last_error"] = f"{type(exc).__name__}: {exc}"[:300]
-        self._save_state(offset + end, st.st_ino, head)
-        self.conn.commit()
+        if end or not same_file or head != state.get("head"):
+            with self.conn:
+                if not self.conn.in_transaction:
+                    self.conn.execute("BEGIN")
+                for line in chunk[:end].splitlines():
+                    self.conn.execute("SAVEPOINT audit_line")
+                    try:
+                        new += ingest_line(self.conn, line, self.gap)
+                    except (ValueError, KeyError, TypeError, AttributeError, OverflowError,
+                            sqlite3.IntegrityError, sqlite3.ProgrammingError) as exc:
+                        self.conn.execute("ROLLBACK TO audit_line")
+                        bad += 1
+                        last_error = type(exc).__name__
+                    self.conn.execute("RELEASE audit_line")
+                self._save_state(offset + end, st.st_ino, head)
+        if reset:
+            self.stats["resets"] += 1
+            log.info("Log bị cắt ngắn hoặc thay thế, đọc lại từ đầu")
+        self._seen_log = True
+        self.stats.update(source="ready", source_error=None)
+        if bad:
+            self.stats["bad_lines"] += bad
+            self.stats["last_error"] = last_error
         self.stats["ingested"] += new
         return new
 
@@ -227,10 +254,12 @@ class Collector:
                 n = self.poll_once()
                 if n:
                     log.info("Thêm %d sự kiện mới", n)
-            except sqlite3.Error as exc:
+            except (OSError, sqlite3.Error) as exc:
                 self.conn.rollback()
-                self.stats["last_error"] = f"sqlite: {exc}"[:300]
-                log.exception("Lỗi CSDL")
+                error = f"Không thể thu thập audit log ({type(exc).__name__})"
+                if self.stats["source_error"] != error:
+                    log.exception("%s", error)
+                self.stats.update(source="error", source_error=error)
             stop.wait(interval)
 
 

@@ -36,6 +36,8 @@ class QueriesTest(unittest.TestCase):
         self.assertEqual(dict(s["by_category"]), {"SQL Injection": 2, "Cross-Site Scripting": 1})
         self.assertEqual(s["top_rules"][0]["rule_id"], "942100")
         self.assertEqual(s["groups_by_status"]["new"], s["groups"])
+        self.assertEqual(s["alert_groups_by_status"]["new"], 2)
+        self.assertEqual(queries.list_groups(self.conn, {"alerts_only": "1"})[1], 2)
 
     def test_group_filters(self):
         rows, total = queries.list_groups(self.conn, {"rule": "942100"})

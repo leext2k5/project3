@@ -87,6 +87,33 @@ class CollectorTest(unittest.TestCase):
 
     def test_missing_log_file(self):
         self.assertEqual(self.c.poll_once(), 0)
+        self.assertEqual(self.c.status()["source"], "waiting")
+
+    def test_reports_missing_log_after_ingesting_and_recovers(self):
+        write_log(self.log, [record("seen")])
+        self.c.poll_once()
+        self.assertEqual(self.c.status()["source"], "ready")
+        self.log.unlink()
+        self.c.poll_once()
+        self.assertEqual(self.c.status()["source"], "error")
+        write_log(self.log, [record("seen"), record("new")])
+        self.assertEqual(self.c.poll_once(), 1)
+        self.assertEqual(self.c.status()["source"], "ready")
+
+    def test_bad_timestamp_does_not_leave_partial_event(self):
+        invalid = record("invalid-time", messages=[msg("942100")])
+        invalid["transaction"]["time_stamp"] = "invalid date"
+        write_log(self.log, [invalid, record("valid")])
+        self.assertEqual(self.c.poll_once(), 1)
+        self.assertEqual(self.c.stats["bad_lines"], 1)
+        self.assertEqual(self.count("events"), 1)
+        self.assertEqual(self.count("rule_matches"), 0)
+        self.assertEqual(self.c.poll_once(), 0)
+
+    def test_backend_403_is_not_a_waf_block(self):
+        write_log(self.log, [record("ordinary-403", status=403, interrupted=False)])
+        self.c.poll_once()
+        self.assertEqual(self.c.conn.execute("SELECT blocked FROM events").fetchone()[0], 0)
 
     # ------------------------------------------------------------- gộp nhóm
     def test_grouping(self):

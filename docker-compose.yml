@@ -22,6 +22,11 @@ services:
     container_name: waf-lab-web
     expose:
       - "5000"            # chỉ mở trong mạng Docker, KHÔNG có "ports:"
+    environment:
+      DB_PATH: /data/lab.db
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - web_data:/data
     networks:
       - backend
     restart: unless-stopped
@@ -97,6 +102,7 @@ services:
       ANALYZER_DB_PATH: /data/analyzer.db
       ANALYZER_GROUP_GAP_MINUTES: "10"
       ANALYZER_DISPLAY_UTC_OFFSET: "7"
+      ANOMALY_INBOUND: ${ANOMALY_INBOUND:-5}
       # --- AI (Giai đoạn 3): groq | mock (giả lập, không gọi mạng) | off ---
       AI_PROVIDER: ${AI_PROVIDER:-groq}
       AI_BASE_URL: https://api.groq.com/openai/v1
@@ -106,7 +112,7 @@ services:
       AI_DAILY_LIMIT: "300"           # tự giới hạn, dưới hạn mức 1.000 request/ngày của gói miễn phí
     volumes:
       - ./logs/waf:/logs:ro           # chỉ đọc: analyzer không sửa được log của WAF
-      - ./data/analyzer:/data         # CSDL SQLite
+      - ${ANALYZER_DATA_MOUNT:-analyzer_data}:/data
     # Dữ liệu hiển thị đến từ kẻ tấn công -> giảm thiệt hại nếu analyzer bị khai thác
     read_only: true
     tmpfs:
@@ -116,6 +122,10 @@ services:
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+
+volumes:
+  analyzer_data:
+  web_data:
 
 networks:
   frontend:

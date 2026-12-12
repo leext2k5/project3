@@ -47,6 +47,7 @@
   </label>
   <label>IP <input name="ip" value="{{ params.get('ip', '') }}" placeholder="172.21.0.1" size="13"></label>
   <label>Endpoint <input name="path" value="{{ params.get('path', '') }}" placeholder="/search" size="12"></label>
+  <label class="check"><input type="checkbox" name="alerts_only" value="1" {{ 'checked' if params.get('alerts_only') == '1' }}> Chỉ nhóm cảnh báo</label>
   <button type="submit">Lọc</button>
   <a class="reset" href="/groups">Bỏ lọc</a>
 </form>

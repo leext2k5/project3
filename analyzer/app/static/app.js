@@ -5,6 +5,25 @@
 (function () {
   const POLL_MS = 3000;
   const KEY = "analyzer.autorefresh";
+  const note = document.getElementById("note");
+  const savedNote = note?.value;
+  const draftKey = `analyzer.note:${location.pathname}`;
+  let pending = 0;
+
+  if (note) {
+    try {
+      const draft = sessionStorage.getItem(draftKey);
+      if (draft !== null) note.value = draft;
+    } catch (_) { /* sessionStorage có thể bị tắt */ }
+    note.addEventListener("input", () => saveDraft(note.value === savedNote ? null : note.value));
+  }
+
+  function saveDraft(value) {
+    try {
+      if (value === null) sessionStorage.removeItem(draftKey);
+      else sessionStorage.setItem(draftKey, value);
+    } catch (_) { /* sessionStorage có thể bị tắt */ }
+  }
 
   function store(get, value) {
     try {
@@ -14,21 +33,41 @@
     return null;
   }
 
-  // ---- Tự làm mới: hỏi /api/latest, chỉ tải lại khi số sự kiện thay đổi
+  // Tự làm mới khi có dữ liệu mới và giữ nội dung đang nhập.
   const box = document.getElementById("autorefresh");
-  const initial = document.body.dataset.latestCount;
+  const warning = document.getElementById("collector-warning");
+  const initial = document.body.dataset.revision;
+  let polling = false;
+
+  function showWarning(message) {
+    if (!warning) return;
+    if (warning.textContent.trim() !== message) warning.textContent = message;
+    warning.hidden = !message;
+  }
+
   if (box) {
     box.checked = store(true) !== "0";
     box.addEventListener("change", () => store(false, box.checked ? "1" : "0"));
     setInterval(async () => {
-      if (!box.checked || document.hidden) return;
-      const el = document.activeElement;
-      if (el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) && el !== box) return;
+      if (document.hidden || polling) return;
+      polling = true;
       try {
         const res = await fetch("/api/latest", { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        if (String(data.count) !== initial) location.reload();
-      } catch (_) { /* analyzer đang khởi động lại */ }
+        const collector = data.collector;
+        showWarning(collector?.source_error || (collector?.source === "waiting" ? "Đang chờ tệp audit log từ WAF." : ""));
+        const field = document.activeElement;
+        const editing = field !== box && field?.matches("input, textarea, select");
+        const submitting = pending || document.querySelector('[aria-busy="true"]');
+        if (box.checked && !submitting && !editing && (!note || note.value === savedNote) && data.revision !== initial) {
+          location.reload();
+        }
+      } catch (_) {
+        showWarning("Tạm thời mất kết nối với analyzer.");
+      } finally {
+        polling = false;
+      }
     }, POLL_MS);
   }
 
@@ -37,6 +76,7 @@
     btn.addEventListener("click", async () => {
       const msg = document.getElementById("ai-msg");
       btn.disabled = true;
+      pending += 1;
       if (msg) msg.textContent = "Đang gửi cho AI phân tích…";
       try {
         const res = await fetch(`/api/groups/${encodeURIComponent(btn.dataset.group)}/analyze`, {
@@ -52,6 +92,8 @@
       } catch (err) {
         if (msg) msg.textContent = `Không phân tích được: ${err.message}`;  // textContent: không chèn HTML
         btn.disabled = false;
+      } finally {
+        pending -= 1;
       }
     });
   });
@@ -61,19 +103,23 @@
     btn.addEventListener("click", async () => {
       const gid = btn.closest("[data-group]").dataset.group;
       const msg = document.getElementById("status-msg");
-      const note = document.getElementById("note");
+      const submittedNote = note?.value ?? null;
       btn.disabled = true;
+      pending += 1;
       try {
         const res = await fetch(`/api/groups/${encodeURIComponent(gid)}/status`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: btn.dataset.status, note: note ? note.value : null }),
+          body: JSON.stringify({ status: btn.dataset.status, note: submittedNote }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (note?.value === submittedNote) saveDraft(null);
         location.reload();
       } catch (err) {
         if (msg) msg.textContent = `Không cập nhật được: ${err.message}`;
         btn.disabled = false;
+      } finally {
+        pending -= 1;
       }
     });
   });

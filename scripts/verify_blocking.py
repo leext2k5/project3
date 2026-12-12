@@ -61,7 +61,7 @@ def flask_requests(since: datetime | None) -> list[tuple[datetime, str, str, int
     cmd = ["docker", "logs", "--timestamps", WEB_CONTAINER]
     if since:
         cmd[2:2] = ["--since", (since - WINDOW_AFTER).strftime("%Y-%m-%dT%H:%M:%SZ")]
-    env = {**os.environ, "PATH": f"{os.environ.get('PATH', '')}:{DOCKER_BIN}"}
+    env = {**os.environ, "PATH": os.pathsep.join((os.environ.get("PATH", ""), DOCKER_BIN))}
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, errors="replace", check=True, env=env)
     except (OSError, subprocess.CalledProcessError) as exc:

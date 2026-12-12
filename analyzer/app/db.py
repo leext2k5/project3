@@ -109,6 +109,15 @@ CREATE TABLE IF NOT EXISTS collector_state (
     key             TEXT PRIMARY KEY,
     value           TEXT
 );
+
+CREATE TABLE IF NOT EXISTS notification_targets (
+    id              TEXT PRIMARY KEY,
+    channel         TEXT NOT NULL CHECK (channel IN ('email', 'push')),
+    subscription    TEXT,
+    last_group_id   INTEGER NOT NULL,
+    next_attempt    REAL NOT NULL DEFAULT 0,
+    failures        INTEGER NOT NULL DEFAULT 0
+);
 """
 
 

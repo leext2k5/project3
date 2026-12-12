@@ -26,6 +26,8 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from waf_metrics import fmt, metrics
+
 from . import config, queries
 from .ai import AIService, payload_for_event, rule_based
 from .db import connect
@@ -34,25 +36,12 @@ DECISIONS = [("waf_pl1", "WAF PL1 (đang chặn thật)"), ("waf_pl2", "WAF PL2 
              ("pl2_ai_raw", "WAF PL2 + AI (chưa chốt chặn)"), ("pl2_ai", "WAF PL2 + AI + chốt chặn")]
 
 
-def metrics(rows: list[dict], key: str) -> dict:
-    tp = sum(r["label"] == "attack" and r[key] for r in rows)
-    fp = sum(r["label"] == "benign" and r[key] for r in rows)
-    fn = sum(r["label"] == "attack" and not r[key] for r in rows)
-    tn = sum(r["label"] == "benign" and not r[key] for r in rows)
-    p = tp / (tp + fp) if tp + fp else None
-    rc = tp / (tp + fn) if tp + fn else None
-    f1 = 2 * p * rc / (p + rc) if p and rc else None
-    return {"tp": tp, "fp": fp, "fn": fn, "tn": tn, "precision": p, "recall": rc, "f1": f1}
-
-
-def fmt(x) -> str:
-    return "-" if x is None else f"{x:.3f}"
-
-
 def evaluate_case(svc: AIService, conn, case: dict, run: int) -> dict:
+    measured = "status" not in case or isinstance(case["status"], int)
     res = {"run": run, "id": case["id"], "label": case["label"], "attack_type": case.get("attack_type"),
-           "description": case.get("description", ""), "waf_pl1": bool(case["blocked"]),
-           "waf_pl2": bool(case["block_pl2"]), "alert": bool(case.get("rules")), "event_id": case.get("event_id"),
+           "description": case.get("description", ""), "waf_pl1": case["blocked"] if measured else None,
+           "waf_pl2": case["block_pl2"] if measured else None, "alert": measured and bool(case.get("rules")),
+           "event_id": case.get("event_id"), "inbound_threshold": case.get("inbound_threshold"),
            "ai_verdict": None, "ai_verdict_raw": None, "flags": [], "ai_type": None, "ai_confidence": None,
            "ai_explanation": None, "ai_error": None, "crs_type": None, "latency_ms": None, "tokens": None}
     if res["alert"]:
@@ -83,11 +72,11 @@ def report(results: list[dict], model: str) -> None:
     for run in runs:
         rows = [r for r in results if r["run"] == run]
         print(f"=== Lượt {run} ===")
-        print(f"{'Cách ra quyết định':<30} {'TP':>3} {'FP':>3} {'FN':>3} {'TN':>3} {'Precision':>10} {'Recall':>7} {'F1':>6}")
+        print(f"{'Cách ra quyết định':<30} {'TP':>3} {'FP':>3} {'FN':>3} {'TN':>3} {'Precision':>10} {'Recall':>7} {'F1':>6} {'Loại':>5}")
         for key, label in DECISIONS:
             m = metrics(rows, key)
             print(f"{label:<30} {m['tp']:>3} {m['fp']:>3} {m['fn']:>3} {m['tn']:>3} {fmt(m['precision']):>10} "
-                  f"{fmt(m['recall']):>7} {fmt(m['f1']):>6}")
+                  f"{fmt(m['recall']):>7} {fmt(m['f1']):>6} {m['excluded']:>5}")
         alerts = [r for r in rows if r["alert"]]
         by = Counter((r["label"], r["ai_verdict"] or "lỗi") for r in alerts)
         print(f"AI trên {len(alerts)} cảnh báo: "
