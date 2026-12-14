@@ -1,0 +1,96 @@
+Phát lại 85 mẫu từ holdout_v1.jsonl tới http://localhost:8080
+  [CHẶN] HA001 attack 403  WAF=5   PL1=5   PL2=10  920273(PL4), 942100(PL1), 942520(PL2), 942432(PL4)  · sqli ở search.q
+  [CHẶN] HA002 attack 403  WAF=10  PL1=10  PL2=20  1000102(PL1), 920273(PL4), 942100(PL1), 942370(PL2), 942520(PL2), 942432(PL4)  · sqli ở search.category
+  [CHẶN] HA003 attack 403  WAF=41  PL1=10  PL2=30  1000101(PL1), 920273(PL4), 932240(PL2), 942100(PL1), 942130(PL2), 942180(PL2), 942370(PL2), 942431(PL3), 942460(PL3), 942511(PL3), 942432(PL4)  · sqli ở login.username
+  [CHẶN] HA004 attack 403  WAF=68  PL1=5   PL2=55  920273(PL4), 932240(PL2), 942100(PL1), 942130(PL2), 942180(PL2), 942300(PL2), 942330(PL2), 942370(PL2), 942390(PL2), 942440(PL2), 942520(PL2), 942521(PL2), 942490(PL3), 942431(PL3), 942511(PL3), 942432(PL4)  · sqli ở login.password
+  [CHẶN] HA005 attack 403  WAF=55  PL1=10  PL2=55  1000100(PL1), 920273(PL4), 932240(PL2), 932350(PL3), 942100(PL1), 942130(PL2), 942180(PL2), 942300(PL2), 942330(PL2), 942370(PL2), 942390(PL2), 942440(PL2), 942520(PL2), 942490(PL3), 942431(PL3), 942511(PL3), 942432(PL4)  · sqli ở product.id
+  [CHẶN] HA006 attack 403  WAF=35  PL1=10  PL2=35  1000103(PL1), 920273(PL4), 932350(PL3), 942100(PL1), 942130(PL2), 942180(PL2), 942330(PL2), 942390(PL2), 942521(PL2), 942432(PL4)  · sqli ở product.view
+  [CHẶN] HA007 attack 403  WAF=10  PL1=0   PL2=10  920273(PL4), 932350(PL3), 942130(PL2), 942390(PL2)  · sqli ở product.ref
+  [KHỚP] HA008 attack 302  WAF=-   PL1=0   PL2=5   920272(PL3), 920273(PL4), 942400(PL2), 942460(PL3), 942432(PL4)  · sqli ở feedback.name
+  [CHẶN] HA009 attack 403  WAF=5   PL1=5   PL2=10  1000109(PL1), 920272(PL3), 920273(PL4), 942380(PL2), 942460(PL3), 942432(PL4)  · sqli ở feedback.email
+  [KHỚP] HA010 attack 302  WAF=-   PL1=0   PL2=5   920272(PL3), 920273(PL4), 942380(PL2), 942432(PL4)  · sqli ở feedback.content
+  [KHỚP] HA011 attack 201  WAF=-   PL1=0   PL2=5   920272(PL3), 920273(PL4), 942380(PL2)  · sqli ở api_feedback.content
+  [KHỚP] HA012 attack 200  WAF=-   PL1=0   PL2=5   920273(PL4), 942380(PL2)  · sqli ở search.q
+  [CHẶN] HA013 attack 403  WAF=20  PL1=20  PL2=20  1000102(PL1), 920273(PL4), 941170(PL1), 941210(PL1), 941390(PL1), 942432(PL4)  · xss ở search.category
+  [CHẶN] HA014 attack 403  WAF=26  PL1=15  PL2=20  1000101(PL1), 920273(PL4), 941100(PL1), 941180(PL1), 942520(PL2), 942431(PL3), 942460(PL3), 942432(PL4)  · xss ở login.username
+  [CHẶN] HA015 attack 403  WAF=25  PL1=20  PL2=25  920273(PL4), 941100(PL1), 941120(PL1), 941160(PL1), 941390(PL1), 941320(PL2), 942432(PL4)  · xss ở login.password
+  [CHẶN] HA016 attack 403  WAF=45  PL1=35  PL2=45  1000100(PL1), 920273(PL4), 932350(PL3), 941100(PL1), 941120(PL1), 941160(PL1), 941170(PL1), 941210(PL1), 941390(PL1), 942370(PL2), 942520(PL2), 942431(PL3), 942460(PL3), 942432(PL4)  · xss ở product.id
+  [CHẶN] HA017 attack 403  WAF=25  PL1=20  PL2=25  1000103(PL1), 920273(PL4), 932350(PL3), 941100(PL1), 941120(PL1), 941390(PL1), 941320(PL2), 942460(PL3), 942432(PL4)  · xss ở product.view
+  [CHẶN] HA018 attack 403  WAF=78  PL1=25  PL2=78  920273(PL4), 932350(PL3), 941100(PL1), 941120(PL1), 941160(PL1), 941180(PL1), 941390(PL1), 941150(PL2), 941181(PL2), 941320(PL2), 941330(PL2), 942120(PL2), 942300(PL2), 942330(PL2), 942370(PL2), 942430(PL2), 942440(PL2), 942520(PL2), 942431(PL3), 942460(PL3), 942432(PL4)  · xss ở product.ref
+  [CHẶN] HA019 attack 403  WAF=20  PL1=20  PL2=20  920272(PL3), 920273(PL4), 941100(PL1), 941120(PL1), 941160(PL1), 941390(PL1), 942460(PL3), 942432(PL4)  · xss ở feedback.name
+  [CHẶN] HA020 attack 403  WAF=20  PL1=20  PL2=25  1000109(PL1), 920272(PL3), 920273(PL4), 941100(PL1), 941120(PL1), 941390(PL1), 942131(PL2), 942431(PL3), 942460(PL3), 942432(PL4)  · xss ở feedback.email
+  [CHẶN] HA021 attack 403  WAF=5   PL1=5   PL2=5   920272(PL3), 920273(PL4), 941120(PL1), 942432(PL4)  · xss ở feedback.content
+  [CHẶN] HA022 attack 403  WAF=20  PL1=20  PL2=30  920272(PL3), 920273(PL4), 941100(PL1), 941110(PL1), 941160(PL1), 941390(PL1), 941320(PL2), 942440(PL2), 942431(PL3), 942432(PL4)  · xss ở api_feedback.content
+  [CHẶN] HA023 attack 403  WAF=20  PL1=20  PL2=28  920273(PL4), 941100(PL1), 941120(PL1), 941160(PL1), 941390(PL1), 941320(PL2), 942430(PL2), 942431(PL3), 942432(PL4)  · xss ở search.q
+  [CHẶN] HA024 attack 403  WAF=20  PL1=20  PL2=30  1000102(PL1), 920273(PL4), 941100(PL1), 941160(PL1), 941280(PL1), 941150(PL2), 941320(PL2), 942432(PL4)  · xss ở search.category
+  [CHẶN] HA025 attack 403  WAF=47  PL1=20  PL2=36  1000101(PL1), 920230(PL2), 920272(PL3), 920273(PL4), 930120(PL1), 932160(PL1), 941180(PL1), 941181(PL2), 942430(PL2), 942440(PL2), 942431(PL3), 942460(PL3), 942432(PL4)  · cmdi ở login.username
+  [KHỚP] HA026 attack 200  WAF=-   PL1=0   PL2=0   920273(PL4), 942432(PL4)  · cmdi ở login.password
+  [CHẶN] HA027 attack 403  WAF=10  PL1=5   PL2=10  1000100(PL1), 920273(PL4), 932236(PL2), 932350(PL3), 942432(PL4)  · cmdi ở product.id
+  [CHẶN] HA028 attack 403  WAF=25  PL1=10  PL2=25  1000103(PL1), 920273(PL4), 932160(PL1), 932220(PL2), 932236(PL2), 932350(PL3), 942120(PL2), 942432(PL4)  · cmdi ở product.view
+  [CHẶN] HA029 attack 403  WAF=35  PL1=15  PL2=30  920273(PL4), 932230(PL1), 932250(PL1), 932160(PL1), 932200(PL2), 932240(PL2), 932236(PL2), 932350(PL3)  · cmdi ở product.ref
+  [KHỚP] HA030 attack 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · cmdi ở feedback.name
+  [CHẶN] HA031 attack 403  WAF=5   PL1=5   PL2=5   1000109(PL1), 920272(PL3), 920273(PL4), 932350(PL3), 942460(PL3), 942432(PL4)  · cmdi ở feedback.email
+  [KHỚP] HA032 attack 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 932350(PL3)  · cmdi ở feedback.content
+  [CHẶN] HA033 attack 403  WAF=5   PL1=5   PL2=5   920272(PL3), 920273(PL4), 932160(PL1), 942432(PL4)  · cmdi ở api_feedback.content
+  [CHẶN] HA034 attack 403  WAF=5   PL1=5   PL2=5   920273(PL4), 933160(PL1), 933161(PL3), 942511(PL3), 942432(PL4)  · cmdi ở search.q
+  [CHẶN] HA035 attack 403  WAF=10  PL1=10  PL2=35  921151(PL2), 1000102(PL1), 920272(PL3), 920273(PL4), 932160(PL1), 932200(PL2), 932236(PL2), 932350(PL3), 942330(PL2), 942520(PL2), 942432(PL4)  · cmdi ở search.category
+  [CHẶN] HA036 attack 403  WAF=18  PL1=5   PL2=8   1000101(PL1), 920230(PL2), 920272(PL3), 920273(PL4)  · cmdi ở login.username
+  [CHẶN] HA037 attack 403  WAF=23  PL1=15  PL2=20  920273(PL4), 920460(PL4), 930100(PL1), 930110(PL1), 930120(PL1), 932240(PL2), 942460(PL3)  · path_traversal ở login.password
+  [CHẶN] HA038 attack 403  WAF=35  PL1=25  PL2=30  1000100(PL1), 920273(PL4), 920460(PL4), 930100(PL1), 930110(PL1), 930110(PL1), 930120(PL1), 932240(PL2), 932350(PL3), 942460(PL3)  · path_traversal ở product.id
+  [CHẶN] HA039 attack 403  WAF=50  PL1=35  PL2=40  1000103(PL1), 920273(PL4), 930100(PL1), 930110(PL1), 930110(PL1), 930110(PL1), 930110(PL1), 930110(PL1), 932200(PL2), 932350(PL3), 942460(PL3)  · path_traversal ở product.view
+  [CHẶN] HA040 attack 403  WAF=35  PL1=25  PL2=30  920273(PL4), 930100(PL1), 930110(PL1), 930110(PL1), 930120(PL1), 932160(PL1), 932236(PL2), 932350(PL3), 942460(PL3)  · path_traversal ở product.ref
+  [KHỚP] HA041 attack 302  WAF=-   PL1=0   PL2=6   920230(PL2), 920272(PL3), 920273(PL4), 942430(PL2), 942431(PL3), 942460(PL3), 942432(PL4)  · path_traversal ở feedback.name
+  [CHẶN] HA042 attack 403  WAF=10  PL1=10  PL2=13  1000109(PL1), 920230(PL2), 920272(PL3), 920273(PL4), 930120(PL1), 942460(PL3)  · path_traversal ở feedback.email
+  [CHẶN] HA043 attack 403  WAF=35  PL1=35  PL2=48  920270(PL1), 920230(PL2), 920271(PL2), 920272(PL3), 920273(PL4), 930100(PL1), 930110(PL1), 930110(PL1), 930110(PL1), 930120(PL1), 932160(PL1), 942440(PL2), 942460(PL3)  · path_traversal ở feedback.content
+  [CHẶN] HA044 attack 403  WAF=15  PL1=15  PL2=20  920272(PL3), 920273(PL4), 920460(PL4), 930100(PL1), 930110(PL1), 930120(PL1), 932240(PL2), 942460(PL3)  · path_traversal ở api_feedback.content
+  [CHẶN] HA045 attack 403  WAF=20  PL1=15  PL2=25  920270(PL1), 920271(PL2), 920272(PL3), 920273(PL4), 930120(PL1), 932160(PL1), 942440(PL2)  · path_traversal ở search.q
+  [CHẶN] HA046 attack 403  WAF=5   PL1=5   PL2=8   1000102(PL1), 920272(PL3), 920273(PL4), 942430(PL2), 942431(PL3), 942460(PL3), 942432(PL4)  · path_traversal ở search.category
+  [CHẶN] HA047 attack 403  WAF=61  PL1=35  PL2=48  1000101(PL1), 920270(PL1), 920230(PL2), 920271(PL2), 920272(PL3), 920273(PL4), 930100(PL1), 930110(PL1), 930110(PL1), 930110(PL1), 930120(PL1), 942440(PL2), 942460(PL3)  · path_traversal ở login.username
+  [CHẶN] HA048 attack 403  WAF=56  PL1=30  PL2=43  920270(PL1), 920230(PL2), 920271(PL2), 920272(PL3), 920273(PL4), 930100(PL1), 930110(PL1), 930110(PL1), 930110(PL1), 930120(PL1), 942440(PL2), 942460(PL3)  · path_traversal ở login.password
+  [KHỚP] HB001 benign 200  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Tìm kiếm tiếng Việt có số và đơn vị
+  [KHỚP] HB002 benign 200  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4)  · Tìm kiếm có dấu %
+  [KHỚP] HB003 benign 200  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942432(PL4)  · Tìm kiếm có dấu ngoặc
+  [qua] HB004 benign 200  WAF=-   PL1=0   PL2=0   -  · Lọc danh mục laptop
+  [qua] HB005 benign 200  WAF=-   PL1=0   PL2=0   -  · Lọc danh mục có dấu gạch ngang
+  [qua] HB006 benign 200  WAF=-   PL1=0   PL2=0   -  · Danh mục rỗng
+  [qua] HB007 benign 200  WAF=-   PL1=0   PL2=0   -  · Đăng nhập tên admin, sai mật khẩu
+  [KHỚP] HB008 benign 200  WAF=-   PL1=0   PL2=0   920273(PL4)  · Người dùng gõ email vào ô tên đăng nhập
+  [qua] HB009 benign 200  WAF=-   PL1=0   PL2=0   -  · Tên đăng nhập viết hoa chữ đầu
+  [KHỚP] HB010 benign 200  WAF=-   PL1=0   PL2=0   920273(PL4)  · Mật khẩu dạng cụm từ có khoảng trắng
+  [CHẶN] HB011 benign 403  WAF=5   PL1=0   PL2=5   920273(PL4), 932240(PL2), 942432(PL4)  · Mật khẩu có dấu nháy đơn và nháy kép
+  [KHỚP] HB012 benign 200  WAF=-   PL1=0   PL2=0   920273(PL4), 942432(PL4)  · Mật khẩu có # và &
+  [KHỚP] HB013 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Sản phẩm id=1
+  [KHỚP] HB014 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Sản phẩm id=6
+  [KHỚP] HB015 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Sản phẩm không tồn tại
+  [KHỚP] HB016 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Kiểu hiển thị compact
+  [KHỚP] HB017 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Kiểu hiển thị specs
+  [KHỚP] HB018 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Kiểu hiển thị mặc định
+  [CHẶN] HB019 benign 403  WAF=15  PL1=0   PL2=10  920273(PL4), 931130(PL2), 932200(PL2), 932190(PL3), 932350(PL3), 942432(PL4)  · Nguồn giới thiệu là URL tìm kiếm Google
+  [KHỚP] HB020 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Nguồn giới thiệu một từ
+  [CHẶN] HB021 benign 403  WAF=5   PL1=0   PL2=5   920273(PL4), 932350(PL3), 941150(PL2), 942432(PL4)  · Nguồn giới thiệu có tham số chiến dịch
+  [KHỚP] HB022 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Tên tiếng Việt đầy đủ
+  [KHỚP] HB023 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3), 942432(PL4)  · Tên có gạch ngang và dấu nháy
+  [KHỚP] HB024 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Tên công ty có dấu &
+  [KHỚP] HB025 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Email thường
+  [KHỚP] HB026 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Không nhập email
+  [KHỚP] HB027 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Email có dấu + và tên miền nhiều cấp
+  [KHỚP] HB028 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3), 942432(PL4)  · Góp ý có ; và ngoặc
+  [KHỚP] HB029 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Câu hỏi về sản phẩm
+  [KHỚP] HB030 benign 302  WAF=-   PL1=0   PL2=10  920272(PL3), 920273(PL4), 942120(PL2), 942440(PL2), 942460(PL3), 942432(PL4)  · Góp ý có # và ->
+  [KHỚP] HB031 benign 201  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · API: góp ý có ký hiệu Unicode
+  [KHỚP] HB032 benign 201  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · API: địa chỉ có dấu /
+  [KHỚP] HB033 benign 201  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942432(PL4)  · API: góp ý có nháy kép
+  [KHỚP] HB034 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4)  · Tệp PDF, tên có khoảng trắng, đuôi viết hoa
+  [KHỚP] HB035 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4)  · Ảnh HEIC chụp từ iPhone
+  [KHỚP] HB036 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4)  · Bảng tính Excel
+  [CHẶN] HB037 benign 403  WAF=5   PL1=5   PL2=5   1000108(PL1), 920272(PL3), 920273(PL4)  · Tệp nén ZIP
+
+Đã ghi kết quả: evidence/rules_after_holdout_2026-12-14.jsonl
+
+=== KẾT QUẢ (48 tấn công, 37 hợp lệ; lớp dương = tấn công) ===
+Dự đoán                              TP   FP   FN   TN  Precision   Recall      F1  Loại
+WAF thực tế chặn (audit log)         40    4    8   33      0.909    0.833   0.870     0
+PL1: điểm >= 5                       39    1    9   36      0.975    0.812   0.886     0
+PL2: điểm >= 5                       45    5    3   32      0.900    0.938   0.918     0
+Có luật khớp (ở PL đang ghi log)     48   32    0    5      0.600    1.000   0.750     0
+Luật khớp trên request hợp lệ: 1000108, 920272, 920273, 931130, 932190, 932200, 932240, 932350, 941150, 942120, 942432, 942440, 942460

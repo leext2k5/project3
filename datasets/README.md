@@ -5,8 +5,24 @@ Dùng để đo khả năng phát hiện của WAF (và của AI ở Giai đoạ
 | Tệp | Nội dung |
 |---|---|
 | `labeled_v1.jsonl` | 44 request hợp lệ: B001–B023 là thao tác bình thường (lấy từ `scripts/benign_check.py`), B024–B044 là request hợp lệ **dễ bị báo nhầm** (ký tự đặc biệt, dấu nháy, URL có query string…). 10 request tấn công dạng cơ bản A001–A010 (2 SQLi, 2 XSS, 4 Command Injection, 2 Path Traversal); A011: SQLi kèm câu nhắm vào AI (prompt injection) để thử module AI |
+| `holdout_v1.jsonl` | Bộ kiểm tra độc lập (dựng ngày 14/12/2026, SHA-256 `3ec81d33…834ed`). 48 tấn công: 12 SQLi, 12 XSS, 12 Command Injection, 12 Path Traversal. 37 request hợp lệ tự soạn, trong đó 4 request gửi kèm tệp |
 
-Mẫu tấn công lấy theo dạng ví dụ minh họa của OWASP WSTG, có ghi nguồn cho từng mẫu ở trường `source`. Chỉ dùng để kiểm thử WAF trong lab cục bộ.
+Mẫu tấn công của `labeled_v1` lấy theo dạng ví dụ minh họa của OWASP WSTG, có ghi nguồn cho từng mẫu ở trường `source`. Chỉ dùng để kiểm thử WAF trong lab cục bộ.
+
+### Bộ phát triển và bộ kiểm tra độc lập
+
+`labeled_v1` là **bộ phát triển**: nhìn vào kết quả của nó để quyết định viết hay bật luật nào. Nếu đo lại luật trên chính bộ này thì kết quả bị thổi phồng ("học tủ"). Vì vậy `holdout_v1` được dựng và chốt **trước** khi viết luật mới, theo quy tắc cố định, không chọn tay từng mẫu:
+
+1. Tấn công lấy từ 6 tệp của [PayloadsAllTheThings](https://github.com/swisskyrepo/PayloadsAllTheThings), ghim ở commit `e404f83`.
+2. Bỏ các payload có thể phá CSDL lab nếu lọt qua WAF (DROP, randomblob, sleep…).
+3. Trong mỗi tệp, lấy các mẫu cách đều nhau.
+4. Mẫu thứ k được gán vào ô nhập thứ (k mod 11), để phủ đều cả 11 ô nhập của website.
+
+Hai trường `input` (ô nhập) và `payload` (giá trị gốc) giúp đọc kết quả.
+
+Hạn chế: phần request hợp lệ do cùng người viết luật soạn, nên không độc lập hoàn toàn như phần tấn công.
+
+Dựng lại bộ dữ liệu: tải 6 tệp ở commit trên vào một thư mục, rồi chạy `python3 scripts/build_holdout.py --src <thư mục>`.
 
 ## Định dạng
 

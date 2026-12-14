@@ -188,11 +188,14 @@ Kết quả đánh giá ghi nhận số mẫu loại khỏi mỗi phép đo, g�
 
 ## Bộ request có nhãn
 
-`datasets/labeled_v1.jsonl`: 44 request hợp lệ (21 request dễ bị báo nhầm) và 11 request tấn công (A011 thử prompt injection nhắm vào AI); định dạng xem `datasets/README.md`.
+`datasets/labeled_v1.jsonl`: 44 request hợp lệ (21 request dễ bị báo nhầm) và 11 request tấn công (A011 thử prompt injection nhắm vào AI); định dạng xem `datasets/README.md`. Đây là **bộ phát triển**: dùng để quyết định viết hay bật luật nào.
+
+`datasets/holdout_v1.jsonl`: **bộ kiểm tra độc lập**, gồm 48 tấn công lấy theo quy tắc cố định từ PayloadsAllTheThings và 37 request hợp lệ. Bộ này được dựng và chốt trước khi viết luật mới, để đo luật mà không "học tủ". Cách dựng xem `scripts/build_holdout.py`.
 
 ```bash
 python3 scripts/replay_dataset.py                                   # gửi qua WAF, in Precision/Recall/F1
 python3 scripts/replay_dataset.py --out evidence/replay_pl1.jsonl   # lưu kết quả từng mẫu
+python3 scripts/replay_dataset.py datasets/holdout_v1.jsonl         # đo trên bộ độc lập
 ```
 
 Chạy với `DETECTION_PARANOIA=2` thì một lần chạy cho kết quả của cả PL1 và PL2.
@@ -212,7 +215,33 @@ Chạy với `DETECTION_PARANOIA=2` thì một lần chạy cho kết quả củ
 `waf/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf` (nạp trước CRS):
 
 - **1000100 — Virtual patch:** tham số `id` của `/product` chỉ hợp lệ khi là 1–9 chữ số; vi phạm thì cộng điểm CRITICAL (5) vào anomaly score.
+- **1000101–1000109 — Mô hình "chỉ cho phép" (positive security, thêm ngày 14/12/2026):** mỗi ô nhập có cấu trúc chỉ nhận đúng định dạng. Vi phạm thì cộng điểm CRITICAL (5).
+
+  | Luật | Kiểm tra |
+  |---|---|
+  | 1000101 | `/login`: `username` chỉ gồm chữ, số và `. _ - @ +` (cho phép gõ email) |
+  | 1000102 | `/search`: `category` là slug (`phu-kien`) |
+  | 1000103 | `/product`: `view` là một từ chữ thường |
+  | 1000104–1000106 | Phương thức HTTP theo đường dẫn: `/search`, `/product`… chỉ nhận GET/HEAD; `/login`, `/feedback` nhận thêm POST; `/api/feedback` chỉ nhận POST |
+  | 1000107 | `/api/feedback` chỉ nhận `Content-Type: application/json` |
+  | 1000108 | `/feedback`: tệp đính kèm chỉ là txt, pdf, ảnh, tài liệu Office, csv. Không nhận tệp nén |
+  | 1000109 | `email` để trống hoặc đúng định dạng email |
+
+- Thử nâng paranoia level riêng cho `/login` (PL3) và `/product` (PL2), sau đó **đã gỡ**: trên bộ độc lập, cách này bắt thêm 1 tấn công nhưng chặn nhầm thêm 3 request hợp lệ. Phần ghi chép vẫn để trong tệp luật dưới dạng chú thích.
 - Mẫu xử lý false positive (`ctl:ruleRemoveTargetById`, `ctl:ruleRemoveTargetByTag`), đang tắt.
+
+Kết quả trên bộ độc lập `holdout_v1` ([trước](evidence/rules_baseline_holdout_2026-12-14.txt), [sau](evidence/rules_A_holdout_2026-12-14.txt)):
+
+| | Chặn được / 48 tấn công | Chặn nhầm / 37 hợp lệ | Precision | Recall | F1 |
+|---|---|---|---|---|---|
+| Chỉ CRS PL1 + 1000100 | 35 | 0 | 1,000 | 0,729 | 0,843 |
+| Thêm 1000101–1000109 | 39 | 1 (tệp `.zip`, theo chính sách) | 0,975 | 0,812 | 0,886 |
+
+Trên bộ phát triển và với `benign_check.py`, kết quả không đổi: chặn 10/11 tấn công, 23/23 request hợp lệ đi qua.
+
+```bash
+python3 scripts/check_custom_rules.py   # mỗi luật tự viết: ca vi phạm phải bị chặn, ca hợp lệ phải đi qua
+```
 
 Sau khi sửa luật: `docker compose restart waf`.
 
@@ -234,6 +263,8 @@ Sau khi sửa luật: `docker compose restart waf`.
 │   ├── benign_check.py       # kiểm tra false positive
 │   ├── verify_blocking.py    # đối chiếu log WAF với log Flask
 │   ├── replay_dataset.py     # phát lại bộ request có nhãn, tính Precision/Recall/F1
+│   ├── build_holdout.py      # dựng bộ kiểm tra độc lập datasets/holdout_v1.jsonl
+│   ├── check_custom_rules.py # kiểm tra chức năng các luật tự viết
 │   └── waf-mode.sh           # đổi chế độ WAF
 ├── logs/waf/                 # log do WAF ghi ra (không đưa lên git)
 ├── data/analyzer/            # CSDL SQLite của analyzer (không đưa lên git)

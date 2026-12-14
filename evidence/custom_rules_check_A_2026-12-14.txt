@@ -1,0 +1,29 @@
+Cookie phiên Flask cho nhóm trình duyệt: có
+  [OK] C001 403  mong đợi [403] | 1000101 khớp         | luật khớp: 1000101, 920273  · Tên đăng nhập có khoảng trắng
+  [OK] C002 200  mong đợi [200] | 1000101 không khớp   | luật khớp: 920273  · Tên đăng nhập là email
+  [OK] C003 403  mong đợi [403] | 1000102 khớp         | luật khớp: 1000102, 920273  · Danh mục viết hoa có khoảng trắng
+  [OK] C004 200  mong đợi [200] | 1000102 không khớp   | luật khớp: -  · Danh mục dạng slug
+  [OK] C005 403  mong đợi [403] | 1000103 khớp         | luật khớp: 1000103, 932350  · Kiểu hiển thị viết hoa
+  [OK] C006 200  mong đợi [200] | 1000103 không khớp   | luật khớp: 932350  · Kiểu hiển thị lạ nhưng đúng định dạng
+  [OK] C007 403  mong đợi [403] | 1000104 khớp         | luật khớp: 1000104  · PUT vào /search
+  [OK] C008 403  mong đợi [403] | 1000104 khớp         | luật khớp: 1000104, 932350  · DELETE vào /product
+  [OK] C009 200  mong đợi [200] | 1000104 không khớp   | luật khớp: -  · GET /search
+  [OK] C010 403  mong đợi [403] | 1000105 khớp         | luật khớp: 1000105  · PUT vào /login
+  [OK] C011 200  mong đợi [200] | 1000105 không khớp   | luật khớp: -  · POST /login
+  [OK] C012 403  mong đợi [403] | 1000106 khớp         | luật khớp: 1000106  · GET /api/feedback
+  [OK] C013 403  mong đợi [403] | 1000107 khớp         | luật khớp: 920420, 1000107, 920273  · POST /api/feedback dạng text/plain
+  [OK] C014 201  mong đợi [201] | 1000107 không khớp   | luật khớp: 920273  · POST /api/feedback JSON có charset
+  [OK] C015 403  mong đợi [403] | 1000108 khớp         | luật khớp: 1000108, 920272, 920273  · Đính kèm tệp .exe
+  [OK] C016 403  mong đợi [403] | 1000108 khớp         | luật khớp: 1000108, 920272, 920273, 933110  · Đính kèm tệp đuôi kép .pdf.php
+  [OK] C017 302  mong đợi [302] | 1000108 không khớp   | luật khớp: 920272, 920273  · Đính kèm tệp .txt
+  [OK] C018 302  mong đợi [302] | 1000108 không khớp   | luật khớp: 920272, 920273  · Không chọn tệp (tên rỗng)
+  [OK] C019 403  mong đợi [403] | 1000109 khớp         | luật khớp: 1000109, 920272, 920273  · Email thiếu @
+  [OK] C020 302  mong đợi [302] | 1000109 không khớp   | luật khớp: 920272, 920273  · Email có dấu +
+  [OK] C021 403  mong đợi [403] | 1000109 khớp         | luật khớp: 1000109, 920273  · API: email sai định dạng
+  [OK] C022 200  mong đợi [200] | -                    | luật khớp: -  · Trình duyệt: mở /login
+  [OK] C023 200  mong đợi [200] | -                    | luật khớp: -  · Trình duyệt: đăng nhập
+  [OK] C024 200  mong đợi [200] | -                    | luật khớp: 920273, 942432  · Trình duyệt: mật khẩu nhiều ký tự đặc biệt
+  [OK] C025 200  mong đợi [200] | -                    | luật khớp: 932350  · Trình duyệt: xem sản phẩm có ref
+  [OK] C026 200  mong đợi [200] | -                    | luật khớp: 920273, 932350, 942432  · Trình duyệt: ref là URL có query string
+
+=== 26/26 ca đúng như mong đợi ===

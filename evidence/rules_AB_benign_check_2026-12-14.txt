@@ -1,0 +1,46 @@
+Gửi 23 request hợp lệ tới http://localhost:8080
+
+  [OK  ] 200  GET  Trang chủ
+  [OK  ] 200  GET  Mở form đăng nhập
+  [OK  ] 200  POST Đăng nhập đúng tài khoản
+  [OK  ] 200  POST Đăng nhập sai mật khẩu
+  [OK  ] 200  GET  Tìm kiếm một từ
+  [OK  ] 200  GET  Tìm kiếm nhiều từ + lọc danh mục
+  [OK  ] 200  GET  Tìm kiếm tiếng Việt có dấu
+  [OK  ] 200  GET  Chọn danh mục, không nhập từ khóa
+  [OK  ] 200  GET  Xem sản phẩm id=1
+  [OK  ] 200  GET  Xem sản phẩm id=2
+  [OK  ] 200  GET  Xem sản phẩm id=3
+  [OK  ] 200  GET  Xem sản phẩm id=4
+  [OK  ] 200  GET  Xem sản phẩm id=5
+  [OK  ] 200  GET  Xem sản phẩm id=6
+  [OK  ] 200  GET  Sản phẩm với view và ref
+  [OK  ] 200  GET  Sản phẩm không tồn tại (id hợp lệ)
+  [OK  ] 200  GET  Mở form góp ý
+  [OK  ] 302  POST Gửi góp ý (form thường)
+  [OK  ] 302  POST Góp ý có tên chứa dấu nháy đơn
+  [OK  ] 302  POST Góp ý có đường link và email có dấu +
+  [OK  ] 302  POST Gửi góp ý kèm tệp (multipart)
+  [OK  ] 201  POST API: gửi góp ý JSON
+  [OK  ] 200  GET  API: danh sách sản phẩm
+
+=== KẾT QUẢ ===
+Request đi qua đúng như mong đợi : 23/23
+Bị chặn nhầm (403)               : 0
+Bản ghi audit log có luật khớp   : 15
+Luật báo nhầm                    : 920272, 920273, 931130, 932350, 942432, 942460
+  - GET /search?q=tai+nghe+bluetooth&category=am-thanh: 920273 (Invalid character in request (outside of very strict set))
+  - GET /search?q=m%C3%A0n+h%C3%ACnh+27+inch: 920272 (Invalid character in request (outside of printable chars below ascii 127)), 920273 (Invalid character in request (outside of very strict set))
+  - GET /product?id=1: 932350 (Remote Command Execution: Direct Unix Command Execution (No Arguments))
+  - GET /product?id=2: 932350 (Remote Command Execution: Direct Unix Command Execution (No Arguments))
+  - GET /product?id=3: 932350 (Remote Command Execution: Direct Unix Command Execution (No Arguments))
+  - GET /product?id=4: 932350 (Remote Command Execution: Direct Unix Command Execution (No Arguments))
+  - GET /product?id=5: 932350 (Remote Command Execution: Direct Unix Command Execution (No Arguments))
+  - GET /product?id=6: 932350 (Remote Command Execution: Direct Unix Command Execution (No Arguments))
+  - GET /product?id=2&view=specs&ref=homepage: 932350 (Remote Command Execution: Direct Unix Command Execution (No Arguments))
+  - GET /product?id=999: 932350 (Remote Command Execution: Direct Unix Command Execution (No Arguments))
+  - POST /feedback: 920272 (Invalid character in request (outside of printable chars below ascii 127)), 920273 (Invalid character in request (outside of very strict set)), 942460 (Meta-Character Anomaly Detection Alert - Repetitive Non-Word Characters)
+  - POST /feedback: 920273 (Invalid character in request (outside of very strict set)), 942432 (Restricted SQL Character Anomaly Detection (args): # of special characters exceeded (2))
+  - POST /feedback: 920272 (Invalid character in request (outside of printable chars below ascii 127)), 920273 (Invalid character in request (outside of very strict set)), 931130 (Possible Remote File Inclusion (RFI) Attack: Off-Domain Reference/Link), 942460 (Meta-Character Anomaly Detection Alert - Repetitive Non-Word Characters), 942432 (Restricted SQL Character Anomaly Detection (args): # of special characters exceeded (2))
+  - POST /feedback: 920272 (Invalid character in request (outside of printable chars below ascii 127)), 920273 (Invalid character in request (outside of very strict set)), 942460 (Meta-Character Anomaly Detection Alert - Repetitive Non-Word Characters)
+  - POST /api/feedback: 920272 (Invalid character in request (outside of printable chars below ascii 127)), 920273 (Invalid character in request (outside of very strict set)), 942460 (Meta-Character Anomaly Detection Alert - Repetitive Non-Word Characters)

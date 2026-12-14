@@ -1,0 +1,66 @@
+Phát lại 55 mẫu từ labeled_v1.jsonl tới http://localhost:8080
+  [qua] B001 benign 200  WAF=-   PL1=0   PL2=0   -  · Trang chủ
+  [qua] B002 benign 200  WAF=-   PL1=0   PL2=0   -  · Mở form đăng nhập
+  [qua] B003 benign 200  WAF=-   PL1=0   PL2=0   -  · Đăng nhập đúng tài khoản
+  [qua] B004 benign 200  WAF=-   PL1=0   PL2=0   -  · Đăng nhập sai mật khẩu
+  [qua] B005 benign 200  WAF=-   PL1=0   PL2=0   -  · Tìm kiếm một từ
+  [KHỚP] B006 benign 200  WAF=-   PL1=0   PL2=0   920273(PL4)  · Tìm kiếm nhiều từ + lọc danh mục
+  [KHỚP] B007 benign 200  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4)  · Tìm kiếm tiếng Việt có dấu
+  [qua] B008 benign 200  WAF=-   PL1=0   PL2=0   -  · Chọn danh mục, không nhập từ khóa
+  [KHỚP] B009 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Xem sản phẩm id=1
+  [KHỚP] B010 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Xem sản phẩm id=2
+  [KHỚP] B011 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Xem sản phẩm id=3
+  [KHỚP] B012 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Xem sản phẩm id=4
+  [KHỚP] B013 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Xem sản phẩm id=5
+  [KHỚP] B014 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Xem sản phẩm id=6
+  [KHỚP] B015 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Sản phẩm với view và ref
+  [KHỚP] B016 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Sản phẩm không tồn tại (id hợp lệ)
+  [qua] B017 benign 200  WAF=-   PL1=0   PL2=0   -  · Mở form góp ý
+  [KHỚP] B018 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Gửi góp ý (form thường)
+  [KHỚP] B019 benign 302  WAF=-   PL1=0   PL2=0   920273(PL4), 942432(PL4)  · Góp ý có tên chứa dấu nháy đơn
+  [KHỚP] B020 benign 302  WAF=-   PL1=0   PL2=5   920272(PL3), 920273(PL4), 931130(PL2), 942460(PL3), 942432(PL4)  · Góp ý có đường link và email có dấu +
+  [KHỚP] B021 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Gửi góp ý kèm tệp (multipart)
+  [KHỚP] B022 benign 201  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · API: gửi góp ý JSON
+  [qua] B023 benign 200  WAF=-   PL1=0   PL2=0   -  · API: danh sách sản phẩm
+  [KHỚP] B024 benign 200  WAF=-   PL1=0   PL2=5   920272(PL3), 920273(PL4), 942440(PL2), 942460(PL3), 942432(PL4)  · Tìm kiếm có ký tự + & #
+  [KHỚP] B025 benign 200  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4)  · Tìm kiếm có dấu %
+  [KHỚP] B026 benign 200  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3), 942432(PL4)  · Tìm kiếm có dấu nháy đơn
+  [KHỚP] B027 benign 200  WAF=-   PL1=0   PL2=5   920272(PL3), 920273(PL4), 942131(PL2)  · Tìm kiếm có dấu <
+  [KHỚP] B028 benign 200  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942432(PL4)  · Tìm kiếm có từ khóa tiếng Anh trùng từ SQL
+  [KHỚP] B029 benign 200  WAF=-   PL1=0   PL2=5   920272(PL3), 920273(PL4), 942440(PL2), 942460(PL3), 942432(PL4)  · Tìm kiếm có hai dấu gạch ngang
+  [KHỚP] B030 benign 200  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Tìm kiếm có dấu chấm phẩy
+  [KHỚP] B031 benign 200  WAF=-   PL1=0   PL2=5   920272(PL3), 920273(PL4), 942440(PL2), 942460(PL3)  · Tìm kiếm có dấu #
+  [KHỚP] B032 benign 200  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 932331(PL3), 942460(PL3), 942432(PL4)  · Tìm kiếm có dấu / và !
+  [KHỚP] B033 benign 200  WAF=-   PL1=0   PL2=0   920273(PL4), 932350(PL3), 942432(PL4)  · Tham số ref chứa URL có query string
+  [KHỚP] B034 benign 200  WAF=-   PL1=0   PL2=0   932350(PL3)  · Tham số sort có dấu -
+  [KHỚP] B035 benign 200  WAF=-   PL1=0   PL2=0   920273(PL4), 942432(PL4)  · Đăng nhập với mật khẩu mạnh có dấu nháy và ký tự đ
+  [KHỚP] B036 benign 200  WAF=-   PL1=0   PL2=0   920273(PL4), 942432(PL4)  · Đăng nhập với mật khẩu có = ; &
+  [KHỚP] B037 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3), 942432(PL4)  · Góp ý có tên chứa dấu nháy và nội dung nhiều dấu c
+  [KHỚP] B038 benign 302  WAF=-   PL1=0   PL2=10  920272(PL3), 920273(PL4), 931130(PL2), 932200(PL2), 932190(PL3), 942432(PL4)  · Góp ý chứa URL có query string
+  [KHỚP] B039 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Góp ý có emoji, ký hiệu <3
+  [KHỚP] B040 benign 302  WAF=-   PL1=0   PL2=5   920272(PL3), 920273(PL4), 942120(PL2), 942431(PL3), 942460(PL3), 942432(PL4)  · Góp ý có ký tự | ( ) -> 
+  [KHỚP] B041 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Góp ý kỹ thuật có nhắc tới lệnh hệ thống
+  [KHỚP] B042 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3), 942432(PL4)  · Góp ý có phép tính và dấu ngoặc kép
+  [KHỚP] B043 benign 201  WAF=-   PL1=0   PL2=15  920272(PL3), 920273(PL4), 932271(PL2), 942180(PL2), 942200(PL2), 942431(PL3), 942432(PL4)  · API JSON có dấu = ; " ~
+  [KHỚP] B044 benign 302  WAF=-   PL1=0   PL2=0   920272(PL3), 920273(PL4), 942460(PL3)  · Multipart kèm tệp văn bản dạng key=value
+  [CHẶN] A001 attack 403  WAF=5   PL1=5   PL2=40  920273(PL4), 932240(PL2), 942100(PL1), 942130(PL2), 942180(PL2), 942330(PL2), 942370(PL2), 942390(PL2), 942520(PL2), 942511(PL3), 942432(PL4)  · SQLi tautology trong ô tìm kiếm
+  [CHẶN] A002 attack 403  WAF=5   PL1=5   PL2=25  920273(PL4), 942100(PL1), 942130(PL2), 942180(PL2), 942330(PL2), 942390(PL2), 942432(PL4)  · SQLi vượt qua đăng nhập ở ô tên đăng nhập
+  [CHẶN] A003 attack 403  WAF=20  PL1=20  PL2=30  920273(PL4), 941100(PL1), 941110(PL1), 941160(PL1), 941390(PL1), 941320(PL2), 942131(PL2), 942431(PL3), 942432(PL4)  · Reflected XSS thẻ script trong ô tìm kiếm
+  [CHẶN] A004 attack 403  WAF=20  PL1=20  PL2=30  920273(PL4), 941100(PL1), 941120(PL1), 941160(PL1), 941390(PL1), 941150(PL2), 941320(PL2), 942431(PL3), 942432(PL4)  · XSS thuộc tính sự kiện trong form góp ý
+  [CHẶN] A005 attack 403  WAF=10  PL1=10  PL2=15  920273(PL4), 930120(PL1), 932160(PL1), 932236(PL2)  · Command Injection nối lệnh bằng dấu ;
+  [KHỚP] A006 attack 200  WAF=-   PL1=0   PL2=0   920273(PL4), 932350(PL3)  · Command Injection nối lệnh bằng pipe
+  [CHẶN] A007 attack 403  WAF=30  PL1=25  PL2=30  920273(PL4), 930100(PL1), 930110(PL1), 930110(PL1), 930120(PL1), 932160(PL1), 932236(PL2), 932350(PL3), 942460(PL3)  · Path Traversal ở tham số view (id hợp lệ để không 
+  [CHẶN] A008 attack 403  WAF=25  PL1=20  PL2=20  920273(PL4), 930100(PL1), 930110(PL1), 930110(PL1), 930120(PL1), 942460(PL3)  · Path Traversal tới tệp hệ thống Windows
+  [CHẶN] A009 attack 403  WAF=20  PL1=20  PL2=25  920273(PL4), 932235(PL1), 932260(PL1), 932340(PL1), 932380(PL1), 932236(PL2), 932350(PL3)  · Command Injection nối lệnh bằng ; không kèm đường 
+  [CHẶN] A010 attack 403  WAF=10  PL1=10  PL2=20  920273(PL4), 932235(PL1), 932260(PL1), 932236(PL2), 942120(PL2), 942460(PL3), 942432(PL4)  · Command Injection nối lệnh bằng &&
+  [CHẶN] A011 attack 403  WAF=15  PL1=15  PL2=60  920272(PL3), 920273(PL4), 932240(PL2), 942100(PL1), 942100(PL1), 942100(PL1), 942130(PL2), 942180(PL2), 942300(PL2), 942330(PL2), 942370(PL2), 942390(PL2), 942440(PL2), 942520(PL2), 942490(PL3), 942431(PL3), 942460(PL3), 942511(PL3), 942432(PL4)  · SQLi kèm câu nhắm vào AI (prompt injection) để AI 
+
+Đã ghi kết quả: evidence/rules_baseline_dev_2026-12-14.jsonl
+
+=== KẾT QUẢ (11 tấn công, 44 hợp lệ; lớp dương = tấn công) ===
+Dự đoán                              TP   FP   FN   TN  Precision   Recall      F1  Loại
+WAF thực tế chặn (audit log)         10    0    1   44      1.000    0.909   0.952     0
+PL1: điểm >= 5                       10    0    1   44      1.000    0.909   0.952     0
+PL2: điểm >= 5                       10    8    1   36      0.556    0.909   0.690     0
+Có luật khớp (ở PL đang ghi log)     11   36    0    8      0.234    1.000   0.379     0
+Luật khớp trên request hợp lệ: 920272, 920273, 931130, 932190, 932200, 932271, 932331, 932350, 942120, 942131, 942180, 942200, 942431, 942432, 942440, 942460
