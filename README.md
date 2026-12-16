@@ -192,6 +192,8 @@ Kết quả đánh giá ghi nhận số mẫu loại khỏi mỗi phép đo, g�
 
 `datasets/holdout_v1.jsonl`: **bộ kiểm tra độc lập**, gồm 48 tấn công lấy theo quy tắc cố định từ PayloadsAllTheThings và 37 request hợp lệ. Bộ này được dựng và chốt trước khi viết luật mới, để đo luật mà không "học tủ". Cách dựng xem `scripts/build_holdout.py`.
 
+`datasets/benign_extended_v1.jsonl`: 40 request hợp lệ để kiểm tra thêm JSON, tệp đính kèm, header và cookie. Chạy `python3 scripts/benign_check.py --extended` trong lab ở chế độ `On`. Kết quả được phân tích riêng trong [bảng độ phủ theo từng luật](evidence/waf_rule_coverage_2026-12-15.md).
+
 ```bash
 python3 scripts/replay_dataset.py                                   # gửi qua WAF, in Precision/Recall/F1
 python3 scripts/replay_dataset.py --out evidence/replay_pl1.jsonl   # lưu kết quả từng mẫu
